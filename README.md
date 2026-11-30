@@ -17,6 +17,8 @@ An [MCP](https://modelcontextprotocol.io) server for **Fender Studio Pro 8** (th
 
 Status: works day-to-day on **Studio Pro 8.1.2, macOS**. The upstream project was developed on Studio One 5.5.2; Windows is wired in but untested here, and the audio tools are macOS only.
 
+**New to MCP, or want to know how this works inside?** [How MCP works, and how to build one](docs/Fender-Studio-MCP-Lesson.pdf) (PDF, 22 pages; [HTML source](docs/fender-studio-mcp-lesson.html)) is a lesson that explains the protocol, builds a small server, then takes this one apart: the mailbox bridge, the MIDI doorbell, the edit tasks and the audio tap.
+
 Much of the text below still says "Studio One": read it as Studio Pro 8. Internal names (the `studio-one-mcp` device in External Devices, the MIDI port, the data folder, `STUDIO_ONE_*` variables) are kept as they were, so the fork stays a drop-in replacement for the original install.
 
 An independent project, not affiliated with or endorsed by Fender or PreSonus. Studio Pro and Studio One are their trademarks.
@@ -56,7 +58,7 @@ An independent project, not affiliated with or endorsed by Fender or PreSonus. S
 | `live_plugin_snapshot` | Save a plug-in's current settings under a name, and restore them onto the same kind of plug-in on any channel. A stand-in for presets: Studio One's preset commands act on the focused editor window and store through dialogs. |
 | `live_record_setup` | Read and set the metronome (click, precount and its length in bars, preroll), and set record modes (replace, loop takes or mix, takes to layers, input quantize, note erase). Studio One does not expose record modes for reading, so those are reported as set, not confirmed. Auto Punch: off, in, out or both, with a punch range (Studio One punches between the loop locators; looping is not switched on). |
 | `live_set_automation` | Set a channel's automation mode: off, read, touch, latch or write. `live_channels` shows each channel's mode. |
-| `live_write_automation` | Write volume (in dB) or pan automation along points, straight lines between them. Scripts cannot add envelope points, so it plays the range once in Write mode with the fader following the curve, then leaves the channel in Read. Audible, and only with `confirm: true`. |
+| `live_write_automation` | Write volume (in dB) or pan automation along points, straight lines between them. On Studio Pro 8 volume points go up to 0 dB (higher points are written at 0 dB). Scripts cannot add envelope points, so it plays the range once in Write mode with the fader following the curve, then leaves the channel in Read. Audible, and only with `confirm: true`. |
 | `live_arranger` | Arranger sections: list them (live), go to one by number or name (a jump at the sync point while playing, a playhead move while stopped), step next or previous while playing, set the sync mode, create sections from markers, and **add, rename, resize, move or remove** a section (each one undo; the events under a section are not moved). With its content on every track: **copy** a section in at a position (what follows moves later), **delete** it and close the gap, or **move** it (`content: true`). The loop range is kept. |
 | `live_macros` / `live_run_macro` | The macros (built-in and your own) by title, and run one by title, or only check whether it is enabled. |
 | `live_time_signature` | The time signature at any positions; insert one at a bar, or remove one. Each is one undo. |
@@ -67,7 +69,7 @@ An independent project, not affiliated with or endorsed by Fender or PreSonus. S
 | `live_bounce` | Bounce all events on a track, in place or to a new track (the originals are muted), without dialogs. One undo reverts it; the rendered file stays in the song's Bounces folder. Mixdown and stem export open dialogs, so they are not offered. |
 | `live_record` | Record, which writes a take into the song. Only runs with `confirm: true`. It can arm a track first, start from a position, set precount, and stop after N seconds. |
 | `live_channels` | Live mixer: volume, pan, mute, solo, record-arm, input monitoring, automation mode, and routing (input and output by name) for each channel. To change a track's output, use `live_track_edit` with `route`. |
-| `live_set_channel` | Set volume, pan, mute, solo, record-arm or input monitoring on a channel. |
+| `live_set_channel` | Set volume, pan, mute, solo, record-arm or input monitoring on a channel. Volume is a **linear gain** (1.0 = 0 dB, 0.5 ≈ −6 dB, 3.162 = +10 dB); the result includes the level as Studio Pro shows it in dB. |
 | `live_add_bus` | Create a bus for some tracks (their outputs are routed into it) or a VCA that controls them. One undo removes it and puts the routing back. |
 | `live_command` | Run any of the roughly 1,000 Studio One commands, e.g. `Transport/Start`, `Edit/Undo`, `File/Save` or `View/Console`. `check_only` reports whether one is enabled without running it. |
 | `live_list_commands` | Discover command names, optionally with whether each is enabled right now. |

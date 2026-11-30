@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How MCP Works — A Lesson, with Fender Studio MCP as the Worked Example</title>
+<style>
+  @page {
+    size: A4;
+    margin: 20mm 19mm 20mm 19mm;
+    @bottom-center { content: counter(page); font: 8.5pt "Helvetica Neue", Helvetica, sans-serif; color: #8a8f98; }
+    @top-right { content: "How MCP works · Fender Studio MCP"; font: 8pt "Helvetica Neue", Helvetica, sans-serif; color: #a3a8b0; }
+  }
+  @page :first { @bottom-center { content: none; } @top-right { content: none; } }
+
+  :root {
+    --ink: #1d2230;
+    --ink2: #4a5162;
+    --muted: #7b8291;
+    --line: #d9dde4;
+    --soft: #f3f5f8;
+    --accent: #b5442c;
+    --accent-soft: #fbeee9;
+    --blue: #2b5d8a;
+    --blue-soft: #e8f0f7;
+    --green: #2f7a55;
+    --green-soft: #e7f3ec;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    margin: 0;
+    font-family: Charter, "Iowan Old Style", Georgia, serif;
+    font-size: 10.6pt;
+    line-height: 1.52;
+    color: var(--ink);
+  }
+  h1, h2, h3, h4, .sans { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { font-size: 23pt; line-height: 1.15; margin: 0 0 6pt; letter-spacing: -0.3pt; }
+  h2 {
+    font-size: 16pt; margin: 0 0 10pt; padding-top: 2pt; letter-spacing: -0.2pt;
+    break-before: page;
+  }
+  h2 .num { color: var(--accent); margin-right: 6pt; }
+  h3 { font-size: 12pt; margin: 16pt 0 5pt; break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 12pt 0 4pt; color: var(--ink2); break-after: avoid; }
+  p { margin: 0 0 7pt; orphans: 3; widows: 3; }
+  ul, ol { margin: 0 0 8pt; padding-left: 16pt; }
+  li { margin-bottom: 3pt; }
+  a { color: var(--blue); text-decoration: none; }
+  strong { font-weight: 700; }
+  code, pre, .mono { font-family: Menlo, "SF Mono", Monaco, monospace; }
+  code { font-size: 8.8pt; background: var(--soft); padding: 0.5pt 3pt; border-radius: 3pt; color: #2a2f3d; }
+  pre {
+    font-size: 8.1pt; line-height: 1.42; background: #f6f7f9; border: 1px solid var(--line);
+    border-left: 3px solid var(--blue); border-radius: 4pt; padding: 7pt 9pt; margin: 4pt 0 10pt;
+    white-space: pre-wrap; word-break: break-word; break-inside: avoid;
+  }
+  pre.long { break-inside: auto; }
+  pre .c { color: #7b8291; }
+  pre .k { color: #8a3f9c; }
+  pre .s { color: #2f7a55; }
+  pre .h { background: #fff3c4; }
+  .codecap { font-family: "Helvetica Neue", Helvetica, sans-serif; font-size: 8pt; color: var(--muted); margin: 8pt 0 -2pt; }
+
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 11pt; font-size: 9.2pt; break-inside: auto; }
+  th, td { text-align: left; vertical-align: top; padding: 4pt 6pt; border-bottom: 1px solid var(--line); }
+  th { font-family: "Helvetica Neue", Helvetica, sans-serif; font-size: 8.4pt; text-transform: uppercase; letter-spacing: 0.4pt; color: var(--ink2); border-bottom: 1.5px solid var(--ink2); }
+  tr { break-inside: avoid; }
+  td code { font-size: 8.2pt; }
+
+  .box { border-radius: 5pt; padding: 8pt 11pt; margin: 6pt 0 11pt; break-inside: avoid; }
+  .box p:last-child, .box ul:last-child { margin-bottom: 0; }
+  .box .label { font-family: "Helvetica Neue", Helvetica, sans-serif; font-weight: 700; font-size: 8.3pt; text-transform: uppercase; letter-spacing: 0.6pt; display: block; margin-bottom: 3pt; }
+  .key { background: var(--blue-soft); border-left: 3px solid var(--blue); }
+  .key .label { color: var(--blue); }
+  .warn { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+  .warn .label { color: var(--accent); }
+  .try { background: var(--green-soft); border-left: 3px solid var(--green); }
+  .try .label { color: var(--green); }
+
+  figure { margin: 8pt 0 13pt; break-inside: avoid; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { font-family: "Helvetica Neue", Helvetica, sans-serif; font-size: 8.4pt; color: var(--muted); margin-top: 4pt; }
+  svg text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  svg .mono { font-family: Menlo, Monaco, monospace; }
+  svg .halo text, svg text.halo { paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+
+  .lede { font-size: 11.6pt; color: var(--ink2); }
+  .objectives { columns: 2; column-gap: 18pt; }
+  .objectives li { break-inside: avoid; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; }
+
+  /* cover */
+  .cover { height: 250mm; display: flex; flex-direction: column; }
+  .cover .kicker { font-family: "Helvetica Neue", Helvetica, sans-serif; font-size: 9pt; letter-spacing: 1.6pt; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-top: 36mm; }
+  .cover h1 { font-size: 34pt; margin: 8pt 0 10pt; }
+  .cover .sub { font-size: 14pt; color: var(--ink2); max-width: 135mm; line-height: 1.4; }
+  .cover .meta { margin-top: auto; font-family: "Helvetica Neue", Helvetica, sans-serif; font-size: 9pt; color: var(--ink2); border-top: 1px solid var(--line); padding-top: 9pt; line-height: 1.6; }
+  .cover svg { margin: 22mm 0 0; width: 100%; height: auto; }
+
+  .toc { margin-top: 4pt; }
+  .toc ol { list-style: none; padding: 0; margin: 0; }
+  .toc > ol > li { font-family: "Helvetica Neue", Helvetica, sans-serif; font-weight: 700; font-size: 10.5pt; margin: 9pt 0 2pt; }
+  .toc > ol > li > span { color: var(--accent); margin-right: 5pt; }
+  .toc ol ol { font-family: Charter, Georgia, serif; font-weight: 400; font-size: 9.8pt; color: var(--ink2); padding-left: 17pt; margin-top: 2pt; }
+  .toc ol ol li { margin: 1pt 0; }
+  .small { font-size: 9pt; color: var(--ink2); }
+  .nobreak { break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<section class="cover">
+  <div class="kicker">A lesson in three parts</div>
+  <h1>How MCP works,<br>and how to build one</h1>
+  <div class="sub">The Model Context Protocol explained from first principles, then taken apart on a real server: Fender Studio MCP, which lets Claude read, change and listen to a Fender Studio Pro 8 session.</div>
+
+  <svg viewBox="0 0 520 120" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="30" width="120" height="60" rx="8" fill="#e8f0f7" stroke="#2b5d8a"/>
+    <text x="60" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#1d2230">Claude</text>
+    <text x="60" y="73" text-anchor="middle" font-size="9.5" fill="#4a5162">the model + its host</text>
+    <rect x="200" y="30" width="120" height="60" rx="8" fill="#fbeee9" stroke="#b5442c"/>
+    <text x="260" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#1d2230">MCP server</text>
+    <text x="260" y="73" text-anchor="middle" font-size="9.5" fill="#4a5162">your program</text>
+    <rect x="400" y="30" width="120" height="60" rx="8" fill="#e7f3ec" stroke="#2f7a55"/>
+    <text x="460" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#1d2230">Studio Pro 8</text>
+    <text x="460" y="73" text-anchor="middle" font-size="9.5" fill="#4a5162">the app it drives</text>
+    <line x1="124" y1="60" x2="194" y2="60" stroke="#1d2230" stroke-width="1.4" marker-end="url(#ca)" marker-start="url(#cb)"/>
+    <line x1="324" y1="60" x2="394" y2="60" stroke="#1d2230" stroke-width="1.4" marker-end="url(#ca)" marker-start="url(#cb)"/>
+    <text x="159" y="52" text-anchor="middle" font-size="8.5" fill="#7b8291">JSON-RPC</text>
+    <text x="359" y="52" text-anchor="middle" font-size="8.5" fill="#7b8291">bridge</text>
+    <defs>
+      <marker id="ca" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d2230"/></marker>
+      <marker id="cb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#1d2230"/></marker>
+    </defs>
+  </svg>
+
+  <div class="meta">
+    <strong>Project:</strong> fender-studio-mcp 0.4.0 — <span class="mono" style="font-size:8.5pt">github.com/b4blue/fender-studio-mcp</span><br>
+    <strong>Origin:</strong> fork of <em>studio-one-mcp</em> by Adam Morgan (MIT); Studio Pro 8 fork by Boris Miljkovic<br>
+    <strong>Tested on:</strong> Fender Studio Pro 8.1.2, macOS · Node.js 20+ · MCP TypeScript SDK 1.x<br>
+    <strong>Written:</strong> 30 November 2026
+  </div>
+</section>
+
+<!-- ============================== CONTENTS ============================== -->
+<h2 style="break-before: page">Contents</h2>
+<div class="toc">
+  <ol>
+    <li><span>Part 1</span>How MCP works
+      <ol>
+        <li>1.1 The problem MCP solves</li>
+        <li>1.2 Host, client and server</li>
+        <li>1.3 What a server can offer</li>
+        <li>1.4 On the wire: JSON-RPC over stdio</li>
+        <li>1.5 How the model chooses a tool</li>
+      </ol>
+    </li>
+    <li><span>Part 2</span>Building your first server
+      <ol>
+        <li>2.1 A twelve-line server</li>
+        <li>2.2 Registering it with Claude Code</li>
+        <li>2.3 Testing without a model</li>
+        <li>2.4 Rules that keep a server healthy</li>
+      </ol>
+    </li>
+    <li><span>Part 3</span>Case study: Fender Studio MCP
+      <ol>
+        <li>3.1 What it does, and how it came to be</li>
+        <li>3.2 Architecture: three layers</li>
+        <li>3.3 Layer 1 — reading .song files</li>
+        <li>3.4 Layer 2 — the live bridge into Studio Pro</li>
+        <li>3.5 The MIDI doorbell, without the IAC Driver</li>
+        <li>3.6 Edit tasks: a second hop for note and track edits</li>
+        <li>3.7 Layer 3 — hearing the mix</li>
+        <li>3.8 Hard-won rules from Studio Pro</li>
+        <li>3.9 Installing, setting up and diagnosing</li>
+        <li>3.10 How it is tested</li>
+      </ol>
+    </li>
+    <li><span>Part 4</span>Using it
+      <ol>
+        <li>4.1 Talking to Claude about your session</li>
+        <li>4.2 The closed mixing loop</li>
+        <li>4.3 Safety and good habits</li>
+      </ol>
+    </li>
+    <li><span>Part 5</span>A recipe for building an MCP for any app</li>
+    <li><span>Appendix</span>Tool catalogue · File map · Glossary</li>
+  </ol>
+</div>
+
+<div class="box key" style="margin-top:22pt">
+  <span class="label">What you will be able to do after this lesson</span>
+  <ul class="objectives">
+    <li>Explain what an MCP host, client and server are, and what travels between them.</li>
+    <li>Read an MCP message and know what each field does.</li>
+    <li>Write, register and test a small MCP server in Node.js.</li>
+    <li>Explain how Fender Studio MCP reaches inside an app that has no API, no sockets and no timer.</li>
+    <li>Use the Studio Pro tools to inspect, change and measure a mix.</li>
+    <li>Plan an MCP server for another application.</li>
+  </ul>
+</div>
+
+<!-- ============================== PART 1 ============================== -->
+<h2><span class="num">Part 1</span>How MCP works</h2>
+
+<h3>1.1 The problem MCP solves</h3>
+<p>A language model, on its own, only reads text and writes text. It cannot open your song, move a fader or listen to a mix. To act in the world it needs <strong>tools</strong>: functions someone else wrote, which the model may ask to have called, and whose results come back to it as text.</p>
+<p>Before MCP, every AI application invented its own way of plugging tools in. A tool written for one app could not be used by another. The <strong>Model Context Protocol</strong> (MCP) is an open standard that fixes this: you write a tool server once, and any MCP-aware application — Claude Code, Claude Desktop, IDEs, other agents — can use it. A useful comparison is USB: the device does not need to know which computer it is plugged into, only that the computer speaks USB.</p>
+
+<div class="box key">
+  <span class="label">The one-sentence version</span>
+  <p>An MCP server is an ordinary program that <em>describes</em> what it can do (names, descriptions, input schemas), then <em>does</em> it when asked, over a small, standard JSON message protocol.</p>
+</div>
+
+<h3>1.2 Host, client and server</h3>
+<p>Three roles take part in every MCP conversation:</p>
+<table>
+  <tr><th style="width:18%">Role</th><th style="width:42%">What it is</th><th>In this project</th></tr>
+  <tr><td><strong>Host</strong></td><td>The application the person uses. It runs the model, shows the conversation, and asks permission before tools run.</td><td>Claude Code (terminal or desktop app), or Claude Desktop.</td></tr>
+  <tr><td><strong>Client</strong></td><td>A connector inside the host. The host creates one client per server; each client keeps one connection open to its server.</td><td>Claude Code's internal client for the server registered as <code>studio-one</code>.</td></tr>
+  <tr><td><strong>Server</strong></td><td>Your program. It lists its capabilities and carries out requests. It knows nothing about the model.</td><td><code>node src/server.js</code> — the fender-studio-mcp process.</td></tr>
+</table>
+
+<figure>
+<svg viewBox="0 0 640 230" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d2230"/></marker>
+    <marker id="b1" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#1d2230"/></marker>
+  </defs>
+  <!-- host -->
+  <rect x="10" y="12" width="270" height="206" rx="10" fill="#f3f5f8" stroke="#9aa1ad" stroke-dasharray="4 3"/>
+  <text x="24" y="32" font-size="11" font-weight="700" fill="#4a5162">HOST · Claude Code</text>
+  <rect x="28" y="46" width="108" height="70" rx="7" fill="#e8f0f7" stroke="#2b5d8a"/>
+  <text x="82" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1d2230">Model</text>
+  <text x="82" y="93" text-anchor="middle" font-size="9" fill="#4a5162">decides which</text>
+  <text x="82" y="105" text-anchor="middle" font-size="9" fill="#4a5162">tool to call</text>
+  <rect x="160" y="46" width="104" height="44" rx="7" fill="#fff" stroke="#2b5d8a"/>
+  <text x="212" y="66" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d2230">Client A</text>
+  <text x="212" y="80" text-anchor="middle" font-size="8.5" fill="#4a5162">studio-one</text>
+  <rect x="160" y="104" width="104" height="44" rx="7" fill="#fff" stroke="#2b5d8a"/>
+  <text x="212" y="124" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d2230">Client B</text>
+  <text x="212" y="138" text-anchor="middle" font-size="8.5" fill="#4a5162">another server</text>
+  <line x1="136" y1="70" x2="158" y2="68" stroke="#1d2230" marker-end="url(#a1)"/>
+  <line x1="136" y1="96" x2="158" y2="122" stroke="#1d2230" marker-end="url(#a1)"/>
+  <rect x="28" y="160" width="236" height="44" rx="7" fill="#fff" stroke="#9aa1ad"/>
+  <text x="146" y="180" text-anchor="middle" font-size="10" fill="#1d2230">Permission prompts · conversation UI</text>
+  <text x="146" y="194" text-anchor="middle" font-size="8.5" fill="#7b8291">the person approves tool calls here</text>
+  <!-- servers -->
+  <rect x="360" y="40" width="128" height="58" rx="8" fill="#fbeee9" stroke="#b5442c"/>
+  <text x="424" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#1d2230">Server A</text>
+  <text x="424" y="80" text-anchor="middle" font-size="8.5" class="mono" fill="#4a5162">node src/server.js</text>
+  <rect x="360" y="110" width="128" height="50" rx="8" fill="#fff" stroke="#b5442c"/>
+  <text x="424" y="139" text-anchor="middle" font-size="11" font-weight="700" fill="#1d2230">Server B</text>
+  <line x1="266" y1="68" x2="356" y2="68" stroke="#1d2230" stroke-width="1.4" marker-end="url(#a1)" marker-start="url(#b1)"/>
+  <text x="311" y="60" text-anchor="middle" font-size="8.5" fill="#7b8291">stdio</text>
+  <line x1="266" y1="128" x2="356" y2="132" stroke="#1d2230" stroke-width="1.4" marker-end="url(#a1)" marker-start="url(#b1)"/>
+  <text x="311" y="122" text-anchor="middle" font-size="8.5" fill="#7b8291">stdio / HTTP</text>
+  <!-- world -->
+  <rect x="530" y="40" width="100" height="58" rx="8" fill="#e7f3ec" stroke="#2f7a55"/>
+  <text x="580" y="64" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d2230">Studio Pro,</text>
+  <text x="580" y="79" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d2230">files, audio</text>
+  <line x1="490" y1="69" x2="526" y2="69" stroke="#1d2230" stroke-width="1.4" marker-end="url(#a1)" marker-start="url(#b1)"/>
+  <rect x="530" y="110" width="100" height="50" rx="8" fill="#fff" stroke="#2f7a55"/>
+  <text x="580" y="139" text-anchor="middle" font-size="10" fill="#1d2230">an API, a DB…</text>
+  <line x1="490" y1="135" x2="526" y2="135" stroke="#1d2230" stroke-width="1.4" marker-end="url(#a1)" marker-start="url(#b1)"/>
+</svg>
+<figcaption>Figure 1 — One host, one client per server. The server never talks to the model directly; everything goes through the host, which can ask the person before a tool runs.</figcaption>
+</figure>
+
+<h3>1.3 What a server can offer</h3>
+<p>MCP defines three kinds of capability. Most servers, including this one, use only the first.</p>
+<table>
+  <tr><th style="width:18%">Capability</th><th style="width:20%">Who triggers it</th><th>What it is for</th></tr>
+  <tr><td><strong>Tools</strong></td><td>The model</td><td>Functions with typed inputs: <code>live_set_channel</code>, <code>song_read</code>, <code>audio_capture</code>. Fender Studio MCP has 59.</td></tr>
+  <tr><td><strong>Resources</strong></td><td>The host / person</td><td>Read-only data addressed by URI (a file, a record) that the host can attach to the conversation.</td></tr>
+  <tr><td><strong>Prompts</strong></td><td>The person</td><td>Ready-made prompt templates, often shown as slash commands.</td></tr>
+</table>
+
+<h3>1.4 On the wire: JSON-RPC over stdio</h3>
+<p>MCP messages are <strong>JSON-RPC 2.0</strong>: small JSON objects with a <code>method</code>, <code>params</code> and an <code>id</code> that ties each response to its request. For a local server the transport is <strong>stdio</strong>: the host starts your program as a child process, writes requests to its standard input, one JSON object per line, and reads responses from its standard output. (Remote servers use HTTP instead; the messages are the same.)</p>
+<p>A session always goes the same way:</p>
+
+<figure>
+<svg viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2b5d8a"/></marker>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b5442c"/></marker>
+  </defs>
+  <rect x="60" y="8" width="150" height="30" rx="6" fill="#e8f0f7" stroke="#2b5d8a"/>
+  <text x="135" y="28" text-anchor="middle" font-size="11" font-weight="700">Client (in the host)</text>
+  <rect x="430" y="8" width="150" height="30" rx="6" fill="#fbeee9" stroke="#b5442c"/>
+  <text x="505" y="28" text-anchor="middle" font-size="11" font-weight="700">Server</text>
+  <line x1="135" y1="38" x2="135" y2="292" stroke="#9aa1ad" stroke-dasharray="3 3"/>
+  <line x1="505" y1="38" x2="505" y2="292" stroke="#9aa1ad" stroke-dasharray="3 3"/>
+
+  <text x="20" y="62" font-size="9" font-weight="700" fill="#7b8291">START</text>
+  <line x1="137" y1="68" x2="501" y2="68" stroke="#2b5d8a" stroke-width="1.3" marker-end="url(#a2)"/>
+  <text x="320" y="62" text-anchor="middle" font-size="9.5" class="mono" fill="#1d2230">initialize  {protocolVersion, clientInfo, capabilities}</text>
+  <line x1="503" y1="92" x2="139" y2="92" stroke="#b5442c" stroke-width="1.3" marker-end="url(#a3)"/>
+  <text x="320" y="86" text-anchor="middle" font-size="9.5" class="mono" fill="#1d2230">result  {serverInfo: fender-studio-mcp, capabilities: {tools}}</text>
+  <line x1="137" y1="114" x2="501" y2="114" stroke="#2b5d8a" stroke-width="1.3" marker-end="url(#a2)"/>
+  <text x="320" y="108" text-anchor="middle" font-size="9.5" class="mono" fill="#1d2230">notifications/initialized</text>
+
+  <text x="20" y="148" font-size="9" font-weight="700" fill="#7b8291">DISCOVER</text>
+  <line x1="137" y1="152" x2="501" y2="152" stroke="#2b5d8a" stroke-width="1.3" marker-end="url(#a2)"/>
+  <text x="320" y="146" text-anchor="middle" font-size="9.5" class="mono" fill="#1d2230">tools/list</text>
+  <line x1="503" y1="176" x2="139" y2="176" stroke="#b5442c" stroke-width="1.3" marker-end="url(#a3)"/>
+  <text x="320" y="170" text-anchor="middle" font-size="9.5" class="mono" fill="#1d2230">result  {tools: [{name, description, inputSchema} × 59]}</text>
+
+  <text x="20" y="214" font-size="9" font-weight="700" fill="#7b8291">USE</text>
+  <line x1="137" y1="218" x2="501" y2="218" stroke="#2b5d8a" stroke-width="1.3" marker-end="url(#a2)"/>
+  <text x="320" y="212" text-anchor="middle" font-size="9.5" class="mono" fill="#1d2230">tools/call  {name: "live_set_channel", arguments: {…}}</text>
+  <rect x="512" y="226" width="118" height="26" rx="4" fill="#fff" stroke="#9aa1ad"/>
+  <text x="571" y="243" text-anchor="middle" font-size="8.8" fill="#4a5162">does the work</text>
+  <line x1="503" y1="268" x2="139" y2="268" stroke="#b5442c" stroke-width="1.3" marker-end="url(#a3)"/>
+  <text x="320" y="262" text-anchor="middle" font-size="9.5" class="mono" fill="#1d2230">result  {content: [{type: "text", text: "…"}], isError?}</text>
+  <text x="320" y="290" text-anchor="middle" font-size="9" fill="#7b8291">…repeated for every tool call in the conversation</text>
+</svg>
+<figcaption>Figure 2 — The life of an MCP session: handshake, discovery, then any number of tool calls.</figcaption>
+</figure>
+
+<p>Here is one real tool call as it travels. The host sends (one line, pretty-printed here):</p>
+<pre>{ <span class="s">"jsonrpc"</span>: "2.0", <span class="s">"id"</span>: 7, <span class="s">"method"</span>: "tools/call",
+  <span class="s">"params"</span>: { "name": "live_set_channel",
+              "arguments": { "channel": "Bass", "field": "mute", "value": 1 } } }</pre>
+<p>and the server answers with the same <code>id</code>:</p>
+<pre>{ <span class="s">"jsonrpc"</span>: "2.0", <span class="s">"id"</span>: 7,
+  <span class="s">"result"</span>: { "content": [ { "type": "text",
+      "text": "{\"channel\":\"Bass\",\"field\":\"mute\",\"before\":0,\"after\":1}" } ] } }</pre>
+<p>If something goes wrong <em>inside</em> the tool (the channel does not exist, Studio Pro is closed), the server still answers normally but adds <code>"isError": true</code> and puts the explanation in the text. The model reads that and can try something else. Protocol-level errors — an unknown method, malformed JSON — use JSON-RPC's own <code>error</code> field instead.</p>
+
+<h3>1.5 How the model chooses a tool</h3>
+<p>This is the part people most often miss. When the host calls <code>tools/list</code>, it puts every tool's <strong>name</strong>, <strong>description</strong> and <strong>input schema</strong> in front of the model. That is <em>all</em> the model knows about your server. It never sees your code. So:</p>
+<ul>
+  <li><strong>The description is a prompt.</strong> It should say what the tool does, what it returns, its units, and its traps. Fender Studio MCP's <code>live_eval</code> description even warns the model not to <code>throw</code>, because that pops a dialog inside Studio Pro.</li>
+  <li><strong>The schema is a contract.</strong> Types, enums and per-field descriptions stop the model from guessing argument names. (A lesson from this project: <code>live_set_transport</code> silently ignored an argument with the wrong name. A tight schema turns that into a visible error.)</li>
+  <li><strong>The result is the model's eyes.</strong> Return enough to check the work: this server returns <code>before</code> and <code>after</code> for every change.</li>
+</ul>
+<div class="box warn">
+  <span class="label">Keep descriptions true</span>
+  <p>A wrong description is worse than none. In this project, <code>live_set_channel</code> used to say volume was “0..1”, but on Studio Pro 8 it was measured to be a <em>linear gain</em> (1.0 = 0 dB, 3.162 = +10 dB). A model trusting the old text would never raise a fader above 0 dB, and would misjudge every level. The description and the <code>value</code> field's own description now state the gain with examples, and tell the model to confirm the level from the dB text in the result.</p>
+</div>
+
+<!-- ============================== PART 2 ============================== -->
+<h2><span class="num">Part 2</span>Building your first server</h2>
+
+<p>The official SDKs (TypeScript, Python, and others) do the JSON-RPC work for you. You declare tools; the SDK handles <code>initialize</code>, <code>tools/list</code>, argument validation and framing. Fender Studio MCP uses the TypeScript SDK from plain Node.js, so this lesson does too.</p>
+
+<h3>2.1 A twelve-line server</h3>
+<p class="codecap">hello/package.json → <code>{ "type": "module" }</code>, then <code>npm install @modelcontextprotocol/sdk zod</code></p>
+<p class="codecap">hello/server.js</p>
+<pre><span class="k">import</span> { McpServer } <span class="k">from</span> <span class="s">'@modelcontextprotocol/sdk/server/mcp.js'</span>;
+<span class="k">import</span> { StdioServerTransport } <span class="k">from</span> <span class="s">'@modelcontextprotocol/sdk/server/stdio.js'</span>;
+<span class="k">import</span> { z } <span class="k">from</span> <span class="s">'zod'</span>;
+
+<span class="k">const</span> server = <span class="k">new</span> McpServer({ name: <span class="s">'hello'</span>, version: <span class="s">'1.0.0'</span> });
+
+server.tool(
+  <span class="s">'bpm_to_ms'</span>,                                         <span class="c">// 1. name</span>
+  <span class="s">'Length of one beat in milliseconds at a given tempo.'</span>, <span class="c">// 2. description</span>
+  { bpm: z.number().positive().describe(<span class="s">'Tempo in BPM'</span>) },   <span class="c">// 3. input schema</span>
+  <span class="k">async</span> ({ bpm }) =&gt; ({                                     <span class="c">// 4. handler</span>
+    content: [{ type: <span class="s">'text'</span>, text: String(60000 / bpm) }],
+  }),
+);
+
+<span class="k">await</span> server.connect(<span class="k">new</span> StdioServerTransport());           <span class="c">// speak MCP on stdin/stdout</span></pre>
+<p>Every tool is the same four things: a <strong>name</strong>, a <strong>description</strong>, a <strong>schema</strong> (a Zod object, which the SDK turns into JSON Schema for <code>tools/list</code>), and a <strong>handler</strong> that returns <code>content</code>. Fender Studio MCP's <code>src/server.js</code> is exactly this, 59 times, plus two small helpers that every tool shares:</p>
+<p class="codecap">src/server.js — every handler is wrapped so a thrown error becomes a tool error</p>
+<pre><span class="k">const</span> json = (value) =&gt; ({ content: [{ type: <span class="s">'text'</span>, text: JSON.stringify(value, <span class="k">null</span>, 1) }] });
+<span class="k">const</span> fail = (message) =&gt; ({ content: [{ type: <span class="s">'text'</span>, text: message }], isError: <span class="k">true</span> });
+<span class="k">const</span> guard = (fn) =&gt; <span class="k">async</span> (args) =&gt; {
+  <span class="k">try</span> { <span class="k">return</span> json(<span class="k">await</span> fn(args)); }
+  <span class="k">catch</span> (e) { <span class="k">return</span> fail(String(e.message || e)); }
+};
+
+server.tool(
+  <span class="s">'live_set_channel'</span>,
+  <span class="s">'Change one mixer channel in the running Studio One. … Returns before/after.'</span>,
+  { channel: z.string().describe(<span class="s">'Exact channel label as shown in the console'</span>),
+    field: z.enum([<span class="s">'volume'</span>, <span class="s">'pan'</span>, <span class="s">'mute'</span>, <span class="s">'solo'</span>, <span class="s">'recordArmed'</span>, <span class="s">'monitor'</span>]),
+    value: z.number() },
+  guard((a) =&gt; call(<span class="s">'setChannel'</span>, a)),     <span class="c">// call() = the live bridge, Part 3</span>
+);</pre>
+
+<h3>2.2 Registering it with Claude Code</h3>
+<p>The host needs to know how to start your server. With Claude Code, one command does it:</p>
+<pre>claude mcp add -s user hello -- node /absolute/path/to/hello/server.js</pre>
+<p><code>-s user</code> makes it available in every project (the other scopes are <code>local</code>, for this project only and just you, and <code>project</code>, which writes a shared <code>.mcp.json</code> into the repository). Restart Claude Code, and the tools appear as <code>mcp__hello__bpm_to_ms</code>. Fender Studio MCP is registered the same way, under the name <code>studio-one</code>; its setup wizard runs exactly this command for you. The repository also carries a project-scoped <code>.mcp.json</code>:</p>
+<pre>{ <span class="s">"mcpServers"</span>: { <span class="s">"studio-one"</span>: { <span class="s">"command"</span>: <span class="s">"node"</span>, <span class="s">"args"</span>: [<span class="s">"src/server.js"</span>] } } }</pre>
+<p>Claude Desktop uses the same <code>mcpServers</code> shape in its own config file.</p>
+
+<div class="box try">
+  <span class="label">Try it</span>
+  <p>Build the <code>hello</code> server, add a second tool <code>ms_to_samples</code> (inputs: milliseconds and a sample rate with an enum of 44100, 48000, 96000), register it, and ask Claude: “How many samples is one beat at 142 BPM, 48 kHz?” Watch it call both tools in a row.</p>
+</div>
+
+<h3>2.3 Testing without a model</h3>
+<p>You do not need Claude to test a server. The SDK also contains a <strong>client</strong>, and a tiny script can start the server and call one tool. This project keeps one in <code>scripts/call-tool.js</code>:</p>
+<pre><span class="k">import</span> { Client } <span class="k">from</span> <span class="s">'@modelcontextprotocol/sdk/client/index.js'</span>;
+<span class="k">import</span> { StdioClientTransport } <span class="k">from</span> <span class="s">'@modelcontextprotocol/sdk/client/stdio.js'</span>;
+<span class="k">const</span> c = <span class="k">new</span> Client({ name: <span class="s">'t'</span>, version: <span class="s">'0'</span> });
+<span class="k">await</span> c.connect(<span class="k">new</span> StdioClientTransport({ command: <span class="s">'node'</span>, args: [<span class="s">'src/server.js'</span>] }));
+<span class="k">const</span> r = <span class="k">await</span> c.callTool({ name: tool, arguments: JSON.parse(args || <span class="s">'{}'</span>) });</pre>
+<p class="codecap">Using it from the terminal</p>
+<pre>node scripts/call-tool.js                                   <span class="c"># lists all tool names</span>
+node scripts/call-tool.js live_status
+node scripts/call-tool.js live_channels
+node scripts/call-tool.js song_read '{"song":"My Song"}'</pre>
+<p>The MCP Inspector is a visual alternative with a form per tool: <code>npx @modelcontextprotocol/inspector node src/server.js</code>.</p>
+
+<h3>2.4 Rules that keep a server healthy</h3>
+<table style="font-size:8.8pt">
+  <tr><th style="width:30%">Rule</th><th>Why</th></tr>
+  <tr><td>Never print to <strong>stdout</strong></td><td>Stdout <em>is</em> the protocol channel. A stray <code>console.log</code> corrupts the stream. Log to stderr.</td></tr>
+  <tr><td>Return errors, don't crash</td><td>An exception that escapes kills the process and every tool with it. Wrap handlers (the <code>guard</code> above) and return <code>isError</code>.</td></tr>
+  <tr><td>Use absolute paths</td><td>The host starts the server from a working directory you don't control.</td></tr>
+  <tr><td>Do one request at a time where the target can't do more</td><td>Hosts may send calls in parallel. Fender Studio MCP queues bridge calls, because its mailbox has one slot.</td></tr>
+  <tr><td>Watch the time</td><td>Clients time out (Claude's default is around 60 s). Long work — like a long <code>audio_capture</code> — needs a bigger client timeout or a shorter job.</td></tr>
+  <tr><td>Make dangerous tools opt-in</td><td>Recording takes <code>confirm: true</code>; <code>live_eval</code> only works when installed with <code>--allow-eval</code>.</td></tr>
+</table>
+
+
+<!-- ============================== PART 3 ============================== -->
+<h2><span class="num">Part 3</span>Case study: Fender Studio MCP</h2>
+
+<h3>3.1 What it does, and how it came to be</h3>
+<p class="lede">Fender Studio MCP lets Claude read your Studio Pro songs, control the running app — mixer, plug-ins, transport, tracks, notes, arranger — and <em>listen</em> to what it plays: capture the output, measure it, change something, measure again.</p>
+<p>It did not start from zero. Adam Morgan's <strong>studio-one-mcp</strong> (MIT licence) had already solved the two hardest problems: parsing <code>.song</code> files and getting a message into a running Studio One 5. This fork made it work on Fender Studio Pro 8 and gave it ears.</p>
+<table>
+  <tr><th style="width:17%">Date</th><th>Step</th></tr>
+  <tr><td>27 Sep 2026</td><td>Upstream <em>studio-one-mcp</em>: <code>.song</code> reader tools and the file-mailbox bridge device, developed on Studio One 5.5.2. It then grows to the full live tool set.</td></tr>
+  <tr><td>6 Oct 2026</td><td><strong>Step 1 — bridge on Studio Pro 8.</strong> The device installed, but three things broke: profile detection picked an old PreSonus/Studio One 6 profile instead of the Fender one; the app process is now called <code>Studio Pro</code>, not <code>studioapp</code>; and the IAC Driver could not be enabled on this Mac. All three fixed (3.5 covers the third).</td></tr>
+  <tr><td>6 Oct</td><td><strong>Step 2 — plug-in parameters.</strong> Pro EQ and Compressor read and written by display text, without eval.</td></tr>
+  <tr><td>6 Oct</td><td><strong>Step 4 — audio.</strong> A Core Audio process tap was chosen over BlackHole (nothing to install, no rerouting). <code>s1tap</code> (Swift) and <code>analyze.py</code> added as <code>audio_capture</code> / <code>audio_analyze</code>.</td></tr>
+  <tr><td>6 Oct</td><td><strong>Step 5 — closed loop proven</strong> on a test copy of a real song: the loop found that a guessed culprit was silent, then found the real clipping channel by its meters, fixed it, and measured the fix (4.2).</td></tr>
+  <tr><td>6–7 Oct</td><td>A Studio Pro crash (plug-in added and undone within ~100 ms) leads to <strong>settle delays</strong>; same-named channels of instrument tracks told apart; <code>Session/Remove Track</code> rename handled.</td></tr>
+  <tr><td>5 Nov 2026</td><td>Packaged as <strong>fender-studio-mcp</strong> 0.4.0: renamed package and CLI, internal names kept for drop-in compatibility, published on GitHub.</td></tr>
+  <tr><td>30 Nov 2026</td><td>The <code>live_set_channel</code> description corrected to say volume is a linear gain (see 1.5); this lesson added under <code>docs/</code>.</td></tr>
+</table>
+
+<h3>3.2 Architecture: three layers</h3>
+<p>The server is one Node.js process, but its tools reach Studio Pro in three very different ways, chosen by what each job needs:</p>
+<table>
+  <tr><th style="width:15%">Layer</th><th style="width:35%">How it works</th><th style="width:22%">Studio Pro running?</th><th>Source</th></tr>
+  <tr><td><code>song_*</code><br>4 tools</td><td>Reads <code>.song</code> files from disk (they are ZIP archives of XML).</td><td>No — shows the last save or autosave.</td><td><code>song.js</code>, <code>diff.js</code>, <code>library.js</code></td></tr>
+  <tr><td><code>live_*</code><br>53 tools</td><td>Talks to a control-surface device installed <em>inside</em> Studio Pro, through a mailbox folder and a MIDI doorbell.</td><td>Yes — sees unsaved changes, and can change things.</td><td><code>bridge.js</code>, <code>midi.js</code>, <code>device/</code></td></tr>
+  <tr><td><code>audio_*</code><br>2 tools</td><td>Records the app's output through a macOS process tap; analyses the WAV in Python.</td><td>Yes (macOS 14.4+).</td><td><code>audio.js</code>, <code>audio/</code></td></tr>
+</table>
+
+<figure>
+<svg viewBox="0 0 640 330" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d2230"/></marker>
+  </defs>
+  <!-- claude -->
+  <rect x="8" y="128" width="96" height="62" rx="8" fill="#e8f0f7" stroke="#2b5d8a"/>
+  <text x="56" y="154" text-anchor="middle" font-size="11" font-weight="700">Claude Code</text>
+  <text x="56" y="170" text-anchor="middle" font-size="8.5" fill="#4a5162">host + client</text>
+  <line x1="104" y1="159" x2="134" y2="159" stroke="#1d2230" stroke-width="1.3" marker-end="url(#a4)"/>
+  <text x="119" y="151" text-anchor="middle" font-size="8" fill="#7b8291">stdio</text>
+  <!-- server -->
+  <rect x="136" y="18" width="160" height="296" rx="9" fill="#fbeee9" stroke="#b5442c"/>
+  <text x="216" y="38" text-anchor="middle" font-size="11" font-weight="700">fender-studio-mcp</text>
+  <text x="216" y="51" text-anchor="middle" font-size="8.5" class="mono" fill="#4a5162">src/server.js · 59 tools</text>
+  <rect x="150" y="66" width="132" height="54" rx="6" fill="#fff" stroke="#b5442c"/>
+  <text x="216" y="88" text-anchor="middle" font-size="10.5" font-weight="700">song_*</text>
+  <text x="216" y="104" text-anchor="middle" font-size="8.5" fill="#4a5162">song.js · unzip + XML</text>
+  <rect x="150" y="134" width="132" height="70" rx="6" fill="#fff" stroke="#b5442c"/>
+  <text x="216" y="156" text-anchor="middle" font-size="10.5" font-weight="700">live_*</text>
+  <text x="216" y="172" text-anchor="middle" font-size="8.5" fill="#4a5162">bridge.js · mailbox</text>
+  <text x="216" y="186" text-anchor="middle" font-size="8.5" fill="#4a5162">midi.js · doorbell</text>
+  <rect x="150" y="218" width="132" height="80" rx="6" fill="#fff" stroke="#b5442c"/>
+  <text x="216" y="240" text-anchor="middle" font-size="10.5" font-weight="700">audio_*</text>
+  <text x="216" y="256" text-anchor="middle" font-size="8.5" fill="#4a5162">audio.js runs</text>
+  <text x="216" y="270" text-anchor="middle" font-size="8.5" class="mono" fill="#4a5162">audio/bin/s1tap</text>
+  <text x="216" y="284" text-anchor="middle" font-size="8.5" class="mono" fill="#4a5162">audio/analyze.py</text>
+  <!-- disk -->
+  <rect x="330" y="66" width="120" height="54" rx="6" fill="#f3f5f8" stroke="#9aa1ad"/>
+  <text x="390" y="88" text-anchor="middle" font-size="10" font-weight="700">.song files</text>
+  <text x="390" y="104" text-anchor="middle" font-size="8.5" fill="#4a5162">+ History autosaves</text>
+  <line x1="282" y1="93" x2="326" y2="93" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a4)"/>
+  <!-- mailbox and midi -->
+  <rect x="330" y="134" width="120" height="34" rx="6" fill="#f3f5f8" stroke="#9aa1ad"/>
+  <text x="390" y="155" text-anchor="middle" font-size="9.5" font-weight="700">mailbox folder</text>
+  <rect x="330" y="176" width="120" height="34" rx="6" fill="#f3f5f8" stroke="#9aa1ad"/>
+  <text x="390" y="191" text-anchor="middle" font-size="9.5" font-weight="700">MIDI port</text>
+  <text x="390" y="203" text-anchor="middle" font-size="8" fill="#4a5162">"studio-one-mcp"</text>
+  <line x1="282" y1="152" x2="326" y2="151" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a4)"/>
+  <line x1="282" y1="186" x2="326" y2="192" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a4)"/>
+  <!-- studio pro -->
+  <rect x="482" y="18" width="150" height="296" rx="9" fill="#e7f3ec" stroke="#2f7a55"/>
+  <text x="557" y="38" text-anchor="middle" font-size="11" font-weight="700">Studio Pro 8</text>
+  <rect x="494" y="120" width="126" height="56" rx="6" fill="#fff" stroke="#2f7a55"/>
+  <text x="557" y="141" text-anchor="middle" font-size="9.5" font-weight="700">MCP Bridge device</text>
+  <text x="557" y="155" text-anchor="middle" font-size="8.3" fill="#4a5162">control-surface script</text>
+  <text x="557" y="167" text-anchor="middle" font-size="8.3" fill="#4a5162">(JavaScript)</text>
+  <rect x="494" y="186" width="126" height="40" rx="6" fill="#fff" stroke="#2f7a55"/>
+  <text x="557" y="203" text-anchor="middle" font-size="9.5" font-weight="700">MCP Edit tasks</text>
+  <text x="557" y="216" text-anchor="middle" font-size="8.3" fill="#4a5162">notes · tracks</text>
+  <rect x="494" y="56" width="126" height="54" rx="6" fill="#fff" stroke="#2f7a55"/>
+  <text x="557" y="78" text-anchor="middle" font-size="9.5" font-weight="700">Song, mixer,</text>
+  <text x="557" y="92" text-anchor="middle" font-size="9.5" font-weight="700">transport, commands</text>
+  <rect x="494" y="246" width="126" height="54" rx="6" fill="#fff" stroke="#2f7a55"/>
+  <text x="557" y="268" text-anchor="middle" font-size="9.5" font-weight="700">Audio output</text>
+  <text x="557" y="282" text-anchor="middle" font-size="8.3" fill="#4a5162">what you hear</text>
+  <line x1="557" y1="120" x2="557" y2="112" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a4)"/>
+  <line x1="557" y1="176" x2="557" y2="184" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a4)"/>
+  <line x1="450" y1="151" x2="490" y2="146" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a4)"/>
+  <line x1="450" y1="193" x2="490" y2="160" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a4)"/>
+  <!-- tap -->
+  <path d="M494,273 C420,273 340,273 286,262" fill="none" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a4)"/>
+  <text x="390" y="266" text-anchor="middle" font-size="8.5" fill="#7b8291">Core Audio process tap</text>
+</svg>
+<figcaption>Figure 3 — The three routes from the server into Studio Pro: files on disk, the live bridge (mailbox + MIDI doorbell into an in-app device), and a process tap on the audio output.</figcaption>
+</figure>
+
+<h3>3.3 Layer 1 — reading .song files</h3>
+<p>A Studio Pro <code>.song</code> is a ZIP archive of XML documents. <code>song.js</code> unzips it in memory (<code>fflate</code>), parses the XML (<code>fast-xml-parser</code>) and builds a plain object: tempo map, time signatures, markers, arranger sections, tracks with takes and clips, instrument notes (stored in UBJSON <code>.musicx</code> parts, decoded by <code>ubjson.js</code>), mixer channels, plug-in inserts with their saved settings, and automation envelopes.</p>
+<p>Most of the work was learning the units, which are documented nowhere:</p>
+<ul>
+  <li>Event and marker positions with <code>timeFormat="2"</code> are in <strong>quarter-note beats</strong>.</li>
+  <li><code>TempoMapSegment@tempo</code> is <strong>seconds per quarter note</strong> — 0.5 means 120 BPM.</li>
+  <li>Mixer <code>gain</code> is linear amplitude; <code>pan</code> runs 0..1 with 0.5 at centre.</li>
+  <li>A track's takes are <code>Layers</code>; <code>MediaTrack@activeLayer</code> picks the one that plays. Tracks link to mixer channels through a <code>UID</code> that matches the channel's <code>uniqueID</code>.</li>
+</ul>
+<p>Because this layer only reads files, it works with Studio Pro closed and is completely safe. <code>song_diff</code> compares two saves (by default the song against its newest autosave), which is a cheap way to answer “what did I change since this morning?”.</p>
+<div class="box warn"><span class="label">Known issue</span><p>On Studio Pro 8, <code>song_read</code> misreports some audio event lengths (about 87.5 s for stems that are really 127.6 s). The parser has not been fixed yet; use <code>live_tracks</code> for exact live lengths.</p></div>
+
+<h3>3.4 Layer 2 — the live bridge into Studio Pro</h3>
+<p>This is the clever part. Studio Pro has no public API and no network port. What it does have is an <strong>SDK for control surfaces</strong>: hardware controllers like a FaderPort are driven by JavaScript files that Studio Pro loads at startup and runs in its embedded SpiderMonkey engine. Those scripts can see the song, the mixer, the transport and Studio Pro's ~1,000 menu commands.</p>
+<p>So the bridge is a fake control surface, the <strong>MCP Bridge</strong> device. But scripts in that engine face two restrictions that shaped the whole design:</p>
+<div class="two">
+  <div class="box warn"><span class="label">Problem 1: no sockets</span><p>Scripts can read and write files, but cannot open a network connection. <strong>Answer:</strong> communicate through files — a <em>mailbox folder</em>.</p></div>
+  <div class="box warn"><span class="label">Problem 2: no usable timer</span><p>A script cannot poll the folder on its own; it only runs when Studio Pro calls it. <strong>Answer:</strong> wake it with a MIDI note — a <em>doorbell</em>.</p></div>
+</div>
+
+<h4>The device files</h4>
+<p>The device lives in <code>~/Library/Application Support/Fender/Studio Pro 8/User Devices/studio-one-mcp/</code>:</p>
+<table>
+  <tr><th style="width:32%">File</th><th>Role</th></tr>
+  <tr><td><code>StudioOneMCP.device</code></td><td>Declares the device (vendor <em>studio-one-mcp</em>, name <em>MCP Bridge</em>, category Surface) and names the scripts below.</td></tr>
+  <tr><td><code>StudioOneMCP.surface.xml</code></td><td>Maps MIDI to the script: note 119 is a <em>trigger control</em> that toggles a parameter called <code>bridgeTick</code>. Also maps the mixer: 256 channel strips, each with 16 insert slots and 8 sends.</td></tr>
+  <tr><td><code>BridgeDevice.js</code></td><td>The device script; deliberately empty (device scripts have no <code>Host</code> object).</td></tr>
+  <tr><td><code>BridgeComponent.js</code></td><td>The component script: sees each <code>bridgeTick</code> change and owns mixer access (channels, inserts, sends, plug-in parameters, meters).</td></tr>
+  <tr><td><code>BridgeCore.js</code></td><td>The mailbox protocol and the operation dispatcher (song, tracks, transport, markers, commands…).</td></tr>
+  <tr><td><code>BridgeConfig.js</code></td><td>Written by setup: the mailbox path, and whether eval is allowed.</td></tr>
+</table>
+
+<p class="codecap">StudioOneMCP.surface.xml — the doorbell wiring</p>
+<pre>&lt;Control name=<span class="s">"bridgeTick"</span> type=<span class="s">"trigger"</span> options=<span class="s">"receive"</span>&gt;
+    &lt;MidiMessage status=<span class="s">"#90"</span> address=<span class="s">"#77"</span>/&gt;   <span class="c">&lt;!-- note-on, note 0x77 = 119 --&gt;</span>
+&lt;/Control&gt;
+…
+&lt;Global&gt; &lt;Toggle control=<span class="s">"bridgeTick"</span> param=<span class="s">"bridgeTick"</span>/&gt; &lt;/Global&gt;</pre>
+
+<h4>The mailbox</h4>
+<p>Three small JSON files in <code>~/Library/Application Support/studio-one-mcp/mailbox/</code>:</p>
+<table>
+  <tr><th style="width:20%">File</th><th style="width:20%">Written by</th><th>Contents</th></tr>
+  <tr><td><code>status.json</code></td><td>the device</td><td>Session id and heartbeat; says the bridge has loaded (or <code>closed</code> when the song or app closes).</td></tr>
+  <tr><td><code>request.json</code></td><td>the server</td><td><code>{id, op, args}</code>, written to a temp file then renamed, so the device never reads half a request.</td></tr>
+  <tr><td><code>response.json</code></td><td>the device</td><td><code>{id, session, ok, result | error, ms}</code></td></tr>
+</table>
+
+<h4>One request, step by step</h4>
+<figure>
+<svg viewBox="0 0 640 372" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d2230"/></marker>
+  </defs>
+  <g font-size="10" font-weight="700" text-anchor="middle">
+    <rect x="6" y="6" width="104" height="30" rx="5" fill="#e8f0f7" stroke="#2b5d8a"/><text x="58" y="25">Claude</text>
+    <rect x="134" y="6" width="112" height="30" rx="5" fill="#fbeee9" stroke="#b5442c"/><text x="190" y="25">MCP server</text>
+    <rect x="270" y="6" width="112" height="30" rx="5" fill="#f3f5f8" stroke="#9aa1ad"/><text x="326" y="25">mailbox folder</text>
+    <rect x="406" y="6" width="96" height="30" rx="5" fill="#f3f5f8" stroke="#9aa1ad"/><text x="454" y="25">MIDI port</text>
+    <rect x="526" y="6" width="108" height="30" rx="5" fill="#e7f3ec" stroke="#2f7a55"/><text x="580" y="25">Bridge device</text>
+  </g>
+  <g stroke="#9aa1ad" stroke-dasharray="3 3">
+    <line x1="58" y1="36" x2="58" y2="366"/><line x1="190" y1="36" x2="190" y2="366"/><line x1="326" y1="36" x2="326" y2="366"/><line x1="454" y1="36" x2="454" y2="366"/><line x1="580" y1="36" x2="580" y2="366"/>
+  </g>
+  <g font-size="9" fill="#1d2230" class="halo">
+    <line x1="58" y1="58" x2="186" y2="58" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a5)"/>
+    <text x="122" y="52" text-anchor="middle">1 tools/call live_set_channel</text>
+    <line x1="190" y1="82" x2="322" y2="82" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a5)"/>
+    <text x="258" y="76" text-anchor="middle">2 read status.json — loaded?</text>
+    <line x1="190" y1="106" x2="322" y2="106" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a5)"/>
+    <text x="258" y="100" text-anchor="middle">3 write request.json (tmp + rename)</text>
+
+    <rect x="180" y="118" width="410" height="56" rx="5" fill="none" stroke="#b5442c" stroke-dasharray="4 3"/>
+    <text x="186" y="130" font-size="8" fill="#b5442c" font-weight="700">every 150 ms until answered (5 s timeout)</text>
+    <line x1="190" y1="144" x2="450" y2="144" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a5)"/>
+    <text x="320" y="140" text-anchor="middle">4 press note 119 (the doorbell)</text>
+    <line x1="454" y1="164" x2="576" y2="164" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a5)"/>
+    <text x="515" y="159" text-anchor="middle">5 toggles bridgeTick</text>
+
+    <line x1="580" y1="196" x2="330" y2="196" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a5)"/>
+    <text x="455" y="190" text-anchor="middle">6 refresh status.json heartbeat, read request.json</text>
+    <rect x="470" y="206" width="160" height="50" rx="5" fill="#e7f3ec" stroke="#2f7a55"/>
+    <text x="550" y="222" text-anchor="middle">7 new id? run the op in</text>
+    <text x="550" y="235" text-anchor="middle">Studio Pro. Seen id? skip —</text>
+    <text x="550" y="248" text-anchor="middle">extra doorbells are harmless</text>
+    <line x1="580" y1="276" x2="330" y2="276" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a5)"/>
+    <text x="455" y="270" text-anchor="middle">8 write response.json {id, ok, result}</text>
+    <line x1="190" y1="302" x2="322" y2="302" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a5)"/>
+    <text x="258" y="296" text-anchor="middle">9 poll every 20 ms until ids match</text>
+    <line x1="186" y1="334" x2="62" y2="334" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a5)"/>
+    <text x="122" y="328" text-anchor="middle">10 result {before, after}</text>
+  </g>
+</svg>
+<figcaption>Figure 4 — A single live tool call. The doorbell may ring several times; the device answers each request id exactly once.</figcaption>
+</figure>
+
+<p>The server side of this is short enough to read in full (<code>src/bridge.js</code>, trimmed):</p>
+<pre class="long"><span class="k">export function</span> call(op, args = {}, { timeoutMs = 5000 } = {}) {
+  <span class="k">const</span> run = <span class="k">async</span> () =&gt; {
+    <span class="k">const</span> status = bridgeStatus(dir);
+    <span class="k">if</span> (!status.loaded) <span class="k">throw new</span> Error(<span class="s">`Studio One bridge not loaded: ${status.reason}`</span>);
+    <span class="k">const</span> id = randomUUID();
+    <span class="k">const</span> tmp = join(dir, <span class="s">`request.${id}.tmp`</span>);
+    writeFileSync(tmp, JSON.stringify({ id, op, args }) + <span class="s">'\n'</span>);
+    renameSync(tmp, join(dir, <span class="s">'request.json'</span>));         <span class="c">// atomic: never half-written</span>
+    <span class="k">const</span> deadline = Date.now() + timeoutMs;
+    <span class="k">let</span> lastNudge = 0;
+    <span class="k">while</span> (Date.now() &lt; deadline) {
+      <span class="k">if</span> (Date.now() - lastNudge &gt;= 150) {   <span class="c">// ring the doorbell</span>
+        nudge(); lastNudge = Date.now();
+      }
+      <span class="k">await new</span> Promise((r) =&gt; setTimeout(r, 20));
+      <span class="k">const</span> res = readJson(join(dir, <span class="s">'response.json'</span>));
+      <span class="k">if</span> (res &amp;&amp; res.id === id) {
+        <span class="k">if</span> (!res.ok) <span class="k">throw new</span> Error(<span class="s">`Studio One: ${res.error}`</span>);
+        <span class="k">return</span> res.result;
+      }
+    }
+    <span class="k">throw new</span> Error(<span class="s">`Studio One did not answer "${op}" within ${timeoutMs}ms. …`</span>);
+  };
+  <span class="k">const</span> p = queue.then(run, run);     <span class="c">// one request in flight: the mailbox has one slot</span>
+  queue = p.catch(() =&gt; {});
+  <span class="k">return</span> p;
+}</pre>
+
+<p>Inside Studio Pro, each <code>bridgeTick</code> change calls <code>tick()</code>, which reads the request and dispatches on <code>op</code> (<code>device/StudioOneMCP/BridgeCore.js</code>, trimmed):</p>
+<pre class="long">tick(source) {
+    <span class="k">this</span>.beat(<span class="k">false</span>);                                      <span class="c">// heartbeat into status.json</span>
+    <span class="k">const</span> req = <span class="k">this</span>.mailbox.read(<span class="s">"request.json"</span>);
+    <span class="k">if</span> (!req || req.id === <span class="k">this</span>.lastId) <span class="k">return</span>;            <span class="c">// nothing new: a repeat doorbell</span>
+    <span class="k">this</span>.lastId = req.id;
+    <span class="k">const</span> result = <span class="k">this</span>.handle(req.op, req.args || {});
+    <span class="k">this</span>.mailbox.write(<span class="s">"response.json"</span>, isFail(result)
+        ? { id: req.id, ok: <span class="k">false</span>, error: result.bridgeError }
+        : { id: req.id, ok: <span class="k">true</span>,  result: result });
+}
+
+handle(op, args) {
+    <span class="k">switch</span> (op) {
+        <span class="k">case</span> <span class="s">"ping"</span>:       <span class="k">return</span> { pong: <span class="k">true</span>, session: <span class="k">this</span>.session };
+        <span class="k">case</span> <span class="s">"channels"</span>:   <span class="k">return this</span>.fromComponent(c =&gt; c.channels());
+        <span class="k">case</span> <span class="s">"setChannel"</span>: <span class="k">return this</span>.fromComponent(c =&gt; c.setChannel(args));
+        <span class="k">case</span> <span class="s">"command"</span>:    <span class="k">return this</span>.command(args);     <span class="c">// any of ~1,000 menu commands</span>
+        <span class="k">case</span> <span class="s">"song"</span>:       <span class="k">return this</span>.song();
+        <span class="c">// … about 50 ops in all …</span>
+        <span class="k">default</span>: <span class="k">return</span> fail(<span class="s">"unknown op: "</span> + op);
+    }
+}</pre>
+
+<p>How a script actually reaches Studio Pro's objects:</p>
+<ul>
+  <li><strong>The mixer</strong> comes through the surface mapping: each console channel is a bank element whose parameters (<code>kVolume</code>, <code>kPan</code>, <code>mute</code>, <code>solo</code>, <code>level1</code>…) can be read and set. A plug-in is the <code>Device</code> child of an insert slot; its parameters are found by name and set by display text (<code>"4.0:1"</code>, <code>"-12 dB"</code>).</li>
+  <li><strong>The song</strong> is reached by object URL, e.g. <code>Host.Objects.getObjectByUrl("://hostapp/DocumentManager/ActiveDocument/TrackList")</code>.</li>
+  <li><strong>Everything else</strong> goes through <code>Host.GUI.Commands.interpretCommand(category, name)</code>, the same command table as the menus and key commands (<code>Transport/Start</code>, <code>Edit/Undo</code>, <code>Session/Remove Track</code>). Asked with <code>checkOnly</code>, it says whether a command is enabled without running it.</li>
+</ul>
+<p>The layer-2 tools on the server side are thin: most are a schema plus <code>call('op', args)</code>. Some compose several ops — <code>live_markers</code>, for example, moves the playhead to read each marker and then puts it back.</p>
+
+<h3>3.5 The MIDI doorbell, without the IAC Driver</h3>
+<p>Upstream rang the doorbell on the macOS <strong>IAC Driver</strong>, a virtual MIDI bus that must be switched on in Audio MIDI Setup. On this Mac it could not be enabled. The fork's answer (<code>src/midi.js</code>): the server <strong>publishes its own CoreMIDI source</strong> named <code>studio-one-mcp</code> using <code>@julusian/midi</code>'s <code>openVirtualPort</code>. In Studio Pro the MCP Bridge's <em>Receive From</em> is set to that name, and Studio Pro reconnects to it by name whenever it reappears.</p>
+<p>One snag: several servers can run at once — every Claude session starts its own — but Studio Pro listens to only one source of that name. So the first server to need the port <em>owns</em> it and also listens on a Unix socket, <code>doorbell.sock</code>; later servers connect to the socket and send one byte per press, which the owner turns into a note. When the owner exits, the next server to press takes over.</p>
+
+<figure>
+<svg viewBox="0 0 640 170" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d2230"/></marker>
+  </defs>
+  <rect x="10" y="20" width="150" height="52" rx="7" fill="#fbeee9" stroke="#b5442c"/>
+  <text x="85" y="42" text-anchor="middle" font-size="10.5" font-weight="700">Server (session 1)</text>
+  <text x="85" y="58" text-anchor="middle" font-size="8.5" fill="#4a5162">owns the port</text>
+  <rect x="10" y="100" width="150" height="52" rx="7" fill="#fff" stroke="#b5442c"/>
+  <text x="85" y="122" text-anchor="middle" font-size="10.5" font-weight="700">Server (session 2)</text>
+  <text x="85" y="138" text-anchor="middle" font-size="8.5" fill="#4a5162">relays presses</text>
+  <rect x="220" y="100" width="130" height="52" rx="7" fill="#f3f5f8" stroke="#9aa1ad"/>
+  <text x="285" y="122" text-anchor="middle" font-size="10" font-weight="700" class="mono">doorbell.sock</text>
+  <text x="285" y="138" text-anchor="middle" font-size="8.5" fill="#4a5162">Unix socket</text>
+  <line x1="160" y1="126" x2="216" y2="126" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a6)"/>
+  <text x="188" y="119" text-anchor="middle" font-size="8" fill="#7b8291">'n'</text>
+  <path d="M285,100 C285,70 220,46 164,46" fill="none" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a6)"/>
+  <rect x="300" y="20" width="150" height="52" rx="7" fill="#f3f5f8" stroke="#9aa1ad"/>
+  <text x="375" y="42" text-anchor="middle" font-size="10" font-weight="700">virtual MIDI source</text>
+  <text x="375" y="58" text-anchor="middle" font-size="8.5" class="mono" fill="#4a5162">"studio-one-mcp"</text>
+  <line x1="160" y1="40" x2="296" y2="40" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a6)"/>
+  <text x="228" y="33" text-anchor="middle" font-size="8" fill="#7b8291">note 119 on/off</text>
+  <rect x="500" y="20" width="130" height="52" rx="7" fill="#e7f3ec" stroke="#2f7a55"/>
+  <text x="565" y="42" text-anchor="middle" font-size="10" font-weight="700">MCP Bridge</text>
+  <text x="565" y="58" text-anchor="middle" font-size="8.5" fill="#4a5162">Receive From = port</text>
+  <line x1="450" y1="46" x2="496" y2="46" stroke="#1d2230" stroke-width="1.2" marker-end="url(#a6)"/>
+</svg>
+<figcaption>Figure 5 — Many server processes, one MIDI source. The owner rings the bell for everyone.</figcaption>
+</figure>
+
+<p class="codecap">src/midi.js — pressing the doorbell</p>
+<pre><span class="k">function</span> press(out) {
+  out.sendMessage([0x90, 119, 127]);   <span class="c">// note-on, note 119</span>
+  out.sendMessage([0x90, 119, 0]);     <span class="c">// release</span>
+}
+<span class="k">export function</span> nudge() {
+  open();                              <span class="c">// IAC bus, or own / relay the virtual port</span>
+  <span class="k">if</span> (output) press(output);           <span class="c">// we own a port</span>
+  <span class="k">else if</span> (relay) relay.write(<span class="s">'n'</span>);   <span class="c">// another server owns it</span>
+  <span class="k">else</span> claim();                        <span class="c">// connecting; pressed again in 150 ms</span>
+}</pre>
+<p>The server opens the port as soon as it starts (<code>openEarly()</code>), so the source already exists when Studio Pro looks for it.</p>
+
+<h3>3.6 Edit tasks: a second hop for note and track edits</h3>
+<p>A control-surface script can <em>read</em> notes but not change them, and cannot reroute a channel or move a track into a folder. Studio Pro's own Musical Functions (Transpose, Quantize…) are <strong>edit tasks</strong>: scripts that Studio Pro hands the selected notes plus a set of editing functions. So the project installs two edit tasks of its own as a user extension (<code>Extensions/studio-one-mcp.edittasks</code>, a ZIP <code>.package</code>):</p>
+<ul>
+  <li><strong>MCP Edit</strong> (<code>Musical Functions/MCP Edit</code>) — transpose, velocity, move, length, quantize, delete, add notes.</li>
+  <li><strong>MCP Track Edit</strong> (<code>Track/MCP Track Edit</code>) — route outputs, folders, track order, event renames, sections, markers, time signatures, instrument tracks, plug-ins and FX sends.</li>
+</ul>
+<p>The flow adds one hop: the bridge writes the operations to <code>edit-request.json</code> (or <code>track-edit-request.json</code>), selects what is needed, runs the task's command, and reads <code>edit-result.json</code> before it answers. The task asks for no dialog, applies a fixed set of operations (never code from the mailbox), and everything one run changes is a single undo step.</p>
+
+<h3>3.7 Layer 3 — hearing the mix</h3>
+<p>Changing a mix blind is guesswork, so the fork added ears.</p>
+<h4>Capture: <code>audio/bin/s1tap</code> (Swift, ~140 lines)</h4>
+<p>macOS 14.2 added <strong>Core Audio process taps</strong>: a program can record the audio output of one specific process. <code>s1tap</code> finds Studio Pro's process (<code>pgrep</code> on <code>/Contents/MacOS/Studio Pro</code>), creates a private, unmuted stereo tap on it, and writes a 32-bit float WAV. Nothing is installed, the output device is not touched, and you keep hearing playback normally. It prints one JSON line (<code>file, sampleRate, channels, frames, seconds, peak</code>) that the server parses.</p>
+<p><code>audio_capture</code> wraps it with care for the session: if the transport is stopped it switches click and precount off, plays the requested range, then stops, puts the playhead back and restores the metronome. It refuses while Studio Pro is recording and never records into the song.</p>
+<h4>Analysis: <code>audio/analyze.py</code></h4>
+<p>Runs in its own virtualenv (numpy, scipy, pyloudnorm, soundfile, matplotlib) and reports: integrated, short-term and momentary loudness (ITU BS.1770), loudness range, true peak and clipped samples, crest factor, energy per band, low-end mono (correlation and side/mid below 120 Hz), stereo correlation over time, width per band, per-section loudness, plain-language flags, an optional comparison with a reference or an earlier capture, and a PNG overview.</p>
+<div class="box key"><span class="label">Why an ungated loudness delta</span><p>Integrated LUFS uses gating, which can hide a small change in a short excerpt. For A/B comparisons the analyser also reports <code>loudnessDeltaLu</code>, from an ungated mean. Identical captures differ by about ±0.2 dB true peak and ±3 % width, so smaller differences are noise.</p></div>
+
+<h3>3.8 Hard-won rules from Studio Pro</h3>
+<p>Much of the code is shaped by things that went wrong. These are worth knowing before writing anything that runs inside a host application:</p>
+<table>
+  <tr><th style="width:34%">Rule</th><th>What happened</th></tr>
+  <tr><td><strong>Never <code>throw</code> inside Studio Pro.</strong> Return errors as values.</td><td>Any exception escaping into Studio Pro becomes a modal <em>Scripting Error</em> dialog — even when caught — and while it is open some edits (mute, solo) silently do not apply. A unit test enforces the rule across the device scripts.</td></tr>
+  <tr><td><strong>Check every host member before calling it</strong> (<code>typeof x.f === "function"</code>).</td><td>A TypeError on a host object raises the same dialog.</td></tr>
+  <tr><td><strong>Wait after adding a plug-in</strong> (1.5 s) and after undo/redo (0.5 s).</td><td>Adding a Pro EQ and undoing it within ~100 ms crashed Studio Pro 8 in its plug-in host (dspshell). So did reading inserts while an undo removed plug-ins. See <code>src/settle.js</code>.</td></tr>
+  <tr><td><strong>Re-read after edits.</strong></td><td>Studio Pro 8 applies some command edits (add track, track mute) just <em>after</em> the script returns, so the immediate answer can show the old state.</td></tr>
+  <tr><td><strong>Undo until your edit is gone.</strong></td><td>Setting a parameter and setting it back leaves an invisible, late undo step on top. Check the song after undoing.</td></tr>
+  <tr><td><strong>Volume is linear gain.</strong></td><td>1.0 = 0 dB, 3.162 = +10 dB, 0.5 ≈ −6 dB. <code>live_write_automation</code> maps dB onto 0..1, so on Studio Pro 8 its volume points top out at 0 dB.</td></tr>
+  <tr><td><strong>No live change feed.</strong></td><td>Subscribing to Studio Pro's change signals crashed it three times (on song close, after unsubscribing, at quit). <code>live_changes</code> compares snapshots instead.</td></tr>
+  <tr><td><strong>Some things are not scriptable.</strong></td><td>Removing an instrument from the rack, Save As, mixdown export: they need a dialog or have no script path. The tools leave them to you.</td></tr>
+</table>
+
+<h3>3.9 Installing, setting up and diagnosing</h3>
+<pre>git clone https://github.com/b4blue/fender-studio-mcp.git
+cd fender-studio-mcp
+npm install
+npm run build:audio      <span class="c"># optional: builds s1tap (swiftc) and audio/.venv for analyze.py</span>
+npm run setup            <span class="c"># the wizard, below</span></pre>
+<p>The setup wizard asks before each step:</p>
+<ol>
+  <li>Finds the Studio Pro user profile (the newest by version number, so Fender's Studio Pro 8 wins over an old PreSonus Studio One 6).</li>
+  <li>Installs the MCP Bridge device and the edit-task extension into it, writing <code>BridgeConfig.js</code> with the mailbox path.</li>
+  <li>Checks the doorbell: on macOS nothing to do — the server publishes its own port.</li>
+  <li>Registers the server with Claude Code (<code>claude mcp add -s user studio-one -- node …/src/server.js</code>) and optionally Claude Desktop.</li>
+  <li>Shows the one manual step: <strong>Studio Pro → Preferences (⌘,) → External Devices → Add… → studio-one-mcp → MCP Bridge</strong>, Receive From = <code>studio-one-mcp</code>, Send To = None. Restart Studio Pro: it loads devices only at startup.</li>
+  <li>Waits until Studio Pro answers a ping.</li>
+</ol>
+<p>When something does not work, <code>npm run doctor</code> walks the chain — Node, profile, Songs folder, device installed and current, extension installed, MIDI port, app running, bridge loaded, bridge answering, edit task loaded, client registration — and explains how to fix the first broken link.</p>
+<div class="box key"><span class="label">Order matters</span><p>The virtual MIDI port only exists while a server runs. Start Claude Code before Studio Pro, or simply call any live tool once: Studio Pro reconnects to the port by name when it appears.</p></div>
+
+<h3>3.10 How it is tested</h3>
+<ul>
+  <li><strong>Unit and end-to-end tests</strong> (<code>npm test</code>, about 190 tests, no Studio Pro needed). The real device scripts and edit tasks run under <code>node:vm</code> against a <em>fake Studio One host</em> (<code>test/helpers/s1host.js</code>), so the mailbox protocol, every op, and the no-throw rule are checked on any machine.</li>
+  <li><strong>Live tests</strong> (<code>npm run test:live</code>) against a running Studio Pro with a scratch song. They change only what they restore — set and set back, or edit and undo until the edit is gone — and compare tracks, channels and selection at the end. They never record, save or bounce.</li>
+  <li>A few things are checked by hand on a scratch song, because they cannot be undone cleanly (FX sends) or they play audio (automation writing).</li>
+</ul>
+
+<!-- ============================== PART 4 ============================== -->
+<h2><span class="num">Part 4</span>Using it</h2>
+
+<h3>4.1 Talking to Claude about your session</h3>
+<p>You do not call tools yourself; you describe what you want, and Claude picks tools from their descriptions. Some examples, with the tools Claude typically reaches for:</p>
+<table>
+  <tr><th style="width:44%">You say</th><th>Claude calls</th></tr>
+  <tr><td>“Is Studio Pro connected?”</td><td><code>live_status</code></td></tr>
+  <tr><td>“Summarise my song <em>My Song</em> — tracks, tempo, plug-ins.”</td><td><code>song_read</code> (works with Studio Pro closed)</td></tr>
+  <tr><td>“What did I change since the last autosave?”</td><td><code>song_diff</code>, or <code>live_changes</code> for the open song</td></tr>
+  <tr><td>“Which channel clips in the chorus?”</td><td><code>live_arranger</code> / <code>live_set_transport</code>, <code>live_meters</code> with <code>duration_ms</code></td></tr>
+  <tr><td>“Put a Pro EQ on Vocals and cut 300 Hz by 3 dB.”</td><td><code>live_add_plugin</code>, <code>live_plugin_params</code>, <code>live_set_plugin_param</code></td></tr>
+  <tr><td>“Save the mix as ‘before-master’ first.”</td><td><code>live_mix_snapshot</code> (save / restore / list)</td></tr>
+  <tr><td>“Quantize the bass notes to 1/16 at 80 %.”</td><td><code>live_edit_notes</code> (through the MCP Edit task)</td></tr>
+  <tr><td>“Move the Bass part 30 ms later.”</td><td><code>live_events</code> (edit → move)</td></tr>
+  <tr><td>“How loud is the mix, and is the low end mono?”</td><td><code>audio_capture</code>, then <code>audio_analyze</code></td></tr>
+</table>
+<p>In a new Claude Code session the tools are available as <code>mcp__studio-one__…</code>. Claude Code asks before running a tool unless you have allowed it.</p>
+
+<h3>4.2 The closed mixing loop</h3>
+<p>The reason for building layer 3: Claude can check its own work instead of guessing.</p>
+<figure>
+<svg viewBox="0 0 640 154" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d2230"/></marker>
+  </defs>
+  <g text-anchor="middle">
+    <rect x="6" y="40" width="112" height="60" rx="8" fill="#e8f0f7" stroke="#2b5d8a"/>
+    <text x="62" y="64" font-size="10.5" font-weight="700">1 Baseline</text><text x="62" y="80" font-size="8.5" class="mono" fill="#4a5162">audio_capture</text>
+    <rect x="134" y="40" width="112" height="60" rx="8" fill="#e8f0f7" stroke="#2b5d8a"/>
+    <text x="190" y="64" font-size="10.5" font-weight="700">2 Diagnose</text><text x="190" y="80" font-size="8.5" class="mono" fill="#4a5162">audio_analyze</text><text x="190" y="92" font-size="8.5" class="mono" fill="#4a5162">live_meters</text>
+    <rect x="262" y="40" width="112" height="60" rx="8" fill="#fbeee9" stroke="#b5442c"/>
+    <text x="318" y="64" font-size="10.5" font-weight="700">3 Change</text><text x="318" y="80" font-size="8.5" class="mono" fill="#4a5162">live_set_channel</text><text x="318" y="92" font-size="7.6" class="mono" fill="#4a5162">live_set_plugin_param</text>
+    <rect x="390" y="40" width="112" height="60" rx="8" fill="#e8f0f7" stroke="#2b5d8a"/>
+    <text x="446" y="64" font-size="10.5" font-weight="700">4 Re-capture</text><text x="446" y="80" font-size="8.5" class="mono" fill="#4a5162">audio_capture</text>
+    <rect x="518" y="40" width="116" height="60" rx="8" fill="#e7f3ec" stroke="#2f7a55"/>
+    <text x="576" y="64" font-size="10.5" font-weight="700">5 Compare</text><text x="576" y="80" font-size="8.5" class="mono" fill="#4a5162">audio_analyze</text><text x="576" y="92" font-size="8.5" fill="#4a5162">--reference = step 1</text>
+  </g>
+  <g stroke="#1d2230" stroke-width="1.3">
+    <line x1="118" y1="70" x2="130" y2="70" marker-end="url(#a7)"/><line x1="246" y1="70" x2="258" y2="70" marker-end="url(#a7)"/><line x1="374" y1="70" x2="386" y2="70" marker-end="url(#a7)"/><line x1="502" y1="70" x2="514" y2="70" marker-end="url(#a7)"/>
+  </g>
+  <path d="M576,100 C576,140 318,140 318,104" fill="none" stroke="#b5442c" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a7)"/>
+  <text x="447" y="147" text-anchor="middle" font-size="9" fill="#b5442c" class="halo">not better? undo or restore the snapshot, try again</text>
+</svg>
+<figcaption>Figure 6 — Measure, change, measure again. Every change is checked against a baseline.</figcaption>
+</figure>
+<p><strong>A real run</strong> (6 October 2026, a 20-second excerpt at 0:30 of a test copy of a punk song): the analysis flagged clipping. Turning the “Drums” instrument down 3 dB changed nothing — the loop caught that this guess was wrong, because that instrument was silent there. Per-channel meters then pointed at the real source, the “2 Drums” audio track at +4.2 dB. Turning <em>that</em> down 3 dB took the true peak to −1.3 dBTP and clipped samples from 33 to 0, at a cost of 0.22 LU of loudness. Everything was then restored. Later, on the finished song, the fix chosen was the Main fader at −8 dB: true peak +6.45 → −1.59 dBTP, no clipping, −18.4 LUFS, balance unchanged.</p>
+
+<h3>4.3 Safety and good habits</h3>
+<ul>
+  <li><strong>Work on a copy.</strong> Try changes on a duplicate of the song first.</li>
+  <li><strong>Snapshot first.</strong> <code>live_mix_snapshot save</code> before a mixing session makes any experiment reversible in one call.</li>
+  <li><strong>Saving is yours.</strong> <code>live_save</code> exists, but ask Claude to leave saving to you; Save As opens a dialog anyway.</li>
+  <li><strong>Destructive tools need confirmation.</strong> <code>live_record</code> and <code>live_write_automation</code> only run with <code>confirm: true</code>.</li>
+  <li><strong>Leave eval off.</strong> <code>live_eval</code> runs arbitrary JavaScript inside Studio Pro. Install with <code>--allow-eval</code> only while exploring, then reinstall without it.</li>
+  <li><strong>The mailbox is a door.</strong> Anything running as your user can write to the mailbox folder and drive Studio Pro. Keep it local.</li>
+</ul>
+
+<!-- ============================== PART 5 ============================== -->
+<h2><span class="num">Part 5</span>A recipe for building an MCP for any app</h2>
+<p>Fender Studio MCP is a good template because the target app was hostile: no API, no network, no timer. The same steps work for any application.</p>
+<table>
+  <tr><th style="width:4%">#</th><th style="width:28%">Step</th><th>Questions to answer — and this project's answers</th></tr>
+  <tr><td>1</td><td><strong>Find every way in</strong></td><td>Public API? Plug-in or scripting SDK? Saved files? Command line? Network? OS-level hooks? <em>Here: the control-surface SDK, edit tasks, .song files and a Core Audio tap.</em></td></tr>
+  <tr><td>2</td><td><strong>Prefer the safest path for each job</strong></td><td>Read-only from files where possible; the live app only for what files cannot show or change. <em>song_* never touches the app.</em></td></tr>
+  <tr><td>3</td><td><strong>Design the transport around the app's limits</strong></td><td>No sockets → files. No timer → an external trigger. One slot → a queue. <em>Mailbox + MIDI doorbell + request ids.</em></td></tr>
+  <tr><td>4</td><td><strong>Make each tool small and checkable</strong></td><td>One action per tool; return before and after; give units in the description. <em>Every setter returns before/after.</em></td></tr>
+  <tr><td>5</td><td><strong>Write descriptions for the model</strong></td><td>What it does, what it returns, units, traps, what to call next. Keep them true.</td></tr>
+  <tr><td>6</td><td><strong>Never let the target crash or block</strong></td><td>Errors as values, check before calling, settle delays, no dialogs. <em>See 3.8.</em></td></tr>
+  <tr><td>7</td><td><strong>Gate anything destructive</strong></td><td><code>confirm: true</code>, opt-in flags, nothing that saves or deletes by default.</td></tr>
+  <tr><td>8</td><td><strong>Build a fake host for tests</strong></td><td>So the logic is tested without the app. <em>test/helpers/s1host.js runs the real device scripts under node:vm.</em></td></tr>
+  <tr><td>9</td><td><strong>Ship setup and doctor commands</strong></td><td>Installation is where most users fail. A wizard that asks, and a doctor that finds the first broken link.</td></tr>
+  <tr><td>10</td><td><strong>Close the loop</strong></td><td>Give the model a way to observe the result of its actions. <em>audio_capture + audio_analyze.</em></td></tr>
+</table>
+
+<div class="box try">
+  <span class="label">Exercise</span>
+  <p>Pick an app you use (a 3D slicer, a photo editor, a home-automation hub). Write down, for steps 1–3: its ways in, which jobs need the live app, and how a server would reach it. Then write the <em>descriptions</em> for three tools before writing any code — if you cannot describe a tool clearly, the model will not use it well either.</p>
+</div>
+
+<!-- ============================== APPENDIX ============================== -->
+<h2><span class="num">Appendix</span>Reference</h2>
+
+<h3>A. Tool catalogue (59 tools)</h3>
+<table class="small">
+  <tr><th style="width:22%">Area</th><th>Tools</th></tr>
+  <tr><td>Song files (offline)</td><td><code>song_list</code> <code>song_read</code> <code>song_history</code> <code>song_diff</code></td></tr>
+  <tr><td>Bridge &amp; song</td><td><code>live_status</code> <code>live_song</code> <code>live_changes</code> <code>live_save</code> <code>live_undo</code> <code>live_redo</code></td></tr>
+  <tr><td>Transport &amp; time</td><td><code>live_transport</code> <code>live_set_transport</code> <code>live_set_loop</code> <code>live_tempo</code> <code>live_time_signature</code> <code>live_record</code> <code>live_record_setup</code></td></tr>
+  <tr><td>Markers &amp; arranger</td><td><code>live_markers</code> <code>live_add_marker</code> <code>live_rename_marker</code> <code>live_delete_marker</code> <code>live_arranger</code></td></tr>
+  <tr><td>Tracks</td><td><code>live_tracks</code> <code>live_select_track</code> <code>live_add_track</code> <code>live_add_instrument_track</code> <code>live_track_state</code> <code>live_track_edit</code> <code>live_takes</code> <code>live_bounce</code></td></tr>
+  <tr><td>Events &amp; notes</td><td><code>live_select_events</code> <code>live_edit_events</code> <code>live_events</code> <code>live_notes</code> <code>live_edit_notes</code></td></tr>
+  <tr><td>Mixer</td><td><code>live_channels</code> <code>live_set_channel</code> <code>live_meters</code> <code>live_sends</code> <code>live_set_send</code> <code>live_add_send</code> <code>live_add_bus</code> <code>live_mix_snapshot</code></td></tr>
+  <tr><td>Automation</td><td><code>live_set_automation</code> <code>live_write_automation</code></td></tr>
+  <tr><td>Plug-ins</td><td><code>live_plugins</code> <code>live_add_plugin</code> <code>live_inserts</code> <code>live_bypass_insert</code> <code>live_plugin_params</code> <code>live_set_plugin_param</code> <code>live_plugin_snapshot</code></td></tr>
+  <tr><td>Commands &amp; macros</td><td><code>live_command</code> <code>live_list_commands</code> <code>live_macros</code> <code>live_run_macro</code></td></tr>
+  <tr><td>Audio</td><td><code>audio_capture</code> <code>audio_analyze</code></td></tr>
+  <tr><td>Exploration (opt-in)</td><td><code>live_eval</code></td></tr>
+</table>
+
+<h3>B. File map</h3>
+<table class="small">
+  <tr><th style="width:36%">Path</th><th>What it is</th></tr>
+  <tr><td><code>src/server.js</code></td><td>The MCP server: all 59 tool definitions (name, description, Zod schema, handler).</td></tr>
+  <tr><td><code>src/bridge.js</code> · <code>src/midi.js</code></td><td>Mailbox client and the MIDI doorbell (IAC or own virtual port, shared over <code>doorbell.sock</code>).</td></tr>
+  <tr><td><code>src/settle.js</code></td><td>Studio Pro 8 timing: settle delays and read-until-changed.</td></tr>
+  <tr><td><code>src/song.js</code> · <code>xml.js</code> · <code>ubjson.js</code> · <code>diff.js</code></td><td>Offline <code>.song</code> reading and comparison.</td></tr>
+  <tr><td><code>src/tracks.js</code> · <code>events.js</code> · <code>arranger.js</code> · <code>tempo.js</code> …</td><td>Tool logic that composes several bridge ops.</td></tr>
+  <tr><td><code>src/audio.js</code></td><td>Runs <code>s1tap</code> and <code>analyze.py</code>, manages transport around a capture.</td></tr>
+  <tr><td><code>src/paths.js</code></td><td>Profile, songs, presets and data folder discovery (env-overridable).</td></tr>
+  <tr><td><code>src/cli.js</code> · <code>src/setup/</code></td><td>CLI entry: <code>setup</code>, <code>doctor</code>, <code>uninstall</code>.</td></tr>
+  <tr><td><code>device/StudioOneMCP/</code></td><td>The in-app control-surface device (Section 3.4).</td></tr>
+  <tr><td><code>device/EditTasks/</code></td><td>The MCP Edit and MCP Track Edit extension (Section 3.6).</td></tr>
+  <tr><td><code>audio/tap/s1tap.swift</code> · <code>audio/analyze.py</code></td><td>Process-tap recorder and analyser.</td></tr>
+  <tr><td><code>scripts/call-tool.js</code></td><td>Calls one tool from the command line, for debugging.</td></tr>
+  <tr><td><code>test/</code> · <code>test/live/</code></td><td>Unit tests with a fake host; live tests against Studio Pro.</td></tr>
+  <tr><td><code>~/Library/Application Support/studio-one-mcp/</code></td><td>Data: <code>mailbox/</code>, <code>doorbell.sock</code>, <code>captures/</code>, snapshots.</td></tr>
+</table>
+
+<h3>C. Glossary</h3>
+<table class="small">
+  <tr><td style="width:24%"><strong>MCP</strong></td><td>Model Context Protocol: an open standard for connecting AI applications to tools and data.</td></tr>
+  <tr><td><strong>Host / client / server</strong></td><td>The app the person uses / its connector to one server / the program that provides tools.</td></tr>
+  <tr><td><strong>JSON-RPC 2.0</strong></td><td>The message format: requests with <code>method</code>, <code>params</code>, <code>id</code>; responses with <code>result</code> or <code>error</code>.</td></tr>
+  <tr><td><strong>stdio transport</strong></td><td>The host starts the server and exchanges messages over its standard input and output.</td></tr>
+  <tr><td><strong>Tool schema</strong></td><td>JSON Schema for a tool's arguments; here written in Zod.</td></tr>
+  <tr><td><strong>Control surface</strong></td><td>A hardware controller (or a script pretending to be one) that Studio Pro drives through its JavaScript SDK.</td></tr>
+  <tr><td><strong>Mailbox</strong></td><td>The folder of JSON files the server and the in-app device use to exchange requests and responses.</td></tr>
+  <tr><td><strong>Doorbell</strong></td><td>MIDI note 119, sent to wake the device script after a request is written.</td></tr>
+  <tr><td><strong>Edit task</strong></td><td>A Studio Pro script that receives selected notes or tracks plus editing functions; used for edits a control surface cannot make.</td></tr>
+  <tr><td><strong>Process tap</strong></td><td>A macOS 14.2+ Core Audio feature to record one process's audio output.</td></tr>
+  <tr><td><strong>LUFS / LU · dBTP</strong></td><td>Loudness units (ITU BS.1770) · true peak in decibels, including peaks between samples.</td></tr>
+</table>
+
+<p class="small" style="margin-top:14pt">Studio Pro and Studio One are trademarks of Fender / PreSonus Audio Electronics. Fender Studio MCP is an independent project, not affiliated with or endorsed by either. Original <em>studio-one-mcp</em> © 2026 Adam Morgan; Studio Pro 8 fork © 2026 Boris Miljkovic; MIT licence.</p>
+
+</body>
+</html>

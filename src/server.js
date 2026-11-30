@@ -133,11 +133,11 @@ server.tool(
 
 server.tool(
   'live_set_channel',
-  'Change one mixer channel in the running Studio One. Values are Studio One normalised values (volume/pan 0..1, pan 0.5 = centre; mute/solo/recordArmed/monitor 0 or 1). Returns before/after.',
+  'Change one mixer channel in the running Studio One. volume is a LINEAR GAIN, not a 0..1 fader position: 1 = 0 dB, 0.5 ≈ -6 dB, 0.316 ≈ -10 dB, 2 ≈ +6 dB, 3.162 = +10 dB, 0 = silence (gain = 10^(dB/20); measured on Studio Pro 8.1.2). pan is 0..1 with 0.5 = centre. mute, solo, recordArmed and monitor are 0 or 1. Returns before/after, and for volume and pan also the value as Studio One displays it (e.g. "-6.0 dB"): check that to confirm the level.',
   {
     channel: z.string().describe('Exact channel label as shown in the console'),
     field: z.enum(['volume', 'pan', 'mute', 'solo', 'recordArmed', 'monitor']),
-    value: z.number(),
+    value: z.number().describe('volume: linear gain (1 = 0 dB, 0.5 ≈ -6 dB). pan: 0..1, 0.5 = centre. Others: 0 or 1.'),
   },
   guard((a) => call('setChannel', a)),
 );
@@ -775,7 +775,7 @@ server.tool(
 
 server.tool(
   'live_write_automation',
-  "Write volume or pan automation on a channel in the running Studio One, along points [{at, db}] (volume in dB), [{at, pan}] (-1 left .. 1 right) or [{at, value}] (0..1 as live_set_channel takes it), straight lines between them. Studio One gives scripts no way to add envelope points, so this plays the range once in real time with the channel in Write mode and the fader following the curve (audible, and it replaces that parameter's automation in the range), then leaves the channel in Read. Only runs with confirm: true. For fades inside one clip, prefer live_events fade_in/fade_out.",
+  "Write volume or pan automation on a channel in the running Studio One, along points [{at, db}] (volume in dB), [{at, pan}] (-1 left .. 1 right) or [{at, value}] (0..1; for volume that is live_set_channel's linear gain, so at most 0 dB), straight lines between them. Studio One gives scripts no way to add envelope points, so this plays the range once in real time with the channel in Write mode and the fader following the curve (audible, and it replaces that parameter's automation in the range), then leaves the channel in Read. Only runs with confirm: true. For fades inside one clip, prefer live_events fade_in/fade_out.",
   {
     confirm: z.literal(true).describe('Must be true: the user asked for automation to be written'),
     channel: z.string(),
