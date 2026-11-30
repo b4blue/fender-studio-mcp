@@ -439,7 +439,7 @@ node scripts/call-tool.js song_read '{"song":"My Song"}'</pre>
   <tr><td>6 Oct</td><td><strong>Step 5 — closed loop proven</strong> on a test copy of a real song: the loop found that a guessed culprit was silent, then found the real clipping channel by its meters, fixed it, and measured the fix (4.2).</td></tr>
   <tr><td>6–7 Oct</td><td>A Studio Pro crash (plug-in added and undone within ~100 ms) leads to <strong>settle delays</strong>; same-named channels of instrument tracks told apart; <code>Session/Remove Track</code> rename handled.</td></tr>
   <tr><td>5 Nov 2026</td><td>Packaged as <strong>fender-studio-mcp</strong> 0.4.0: renamed package and CLI, internal names kept for drop-in compatibility, published on GitHub.</td></tr>
-  <tr><td>30 Nov 2026</td><td>The <code>live_set_channel</code> description corrected to say volume is a linear gain (see 1.5); this lesson added under <code>docs/</code>.</td></tr>
+  <tr><td>30 Nov 2026</td><td>The <code>live_set_channel</code> description corrected to say volume is a linear gain (see 1.5); <code>live_write_automation</code> fixed to write volume above 0 dB, checked live; this lesson added under <code>docs/</code>.</td></tr>
 </table>
 
 <h3>3.2 Architecture: three layers</h3>
@@ -748,7 +748,7 @@ handle(op, args) {
   <tr><td><strong>Wait after adding a plug-in</strong> (1.5 s) and after undo/redo (0.5 s).</td><td>Adding a Pro EQ and undoing it within ~100 ms crashed Studio Pro 8 in its plug-in host (dspshell). So did reading inserts while an undo removed plug-ins. See <code>src/settle.js</code>.</td></tr>
   <tr><td><strong>Re-read after edits.</strong></td><td>Studio Pro 8 applies some command edits (add track, track mute) just <em>after</em> the script returns, so the immediate answer can show the old state.</td></tr>
   <tr><td><strong>Undo until your edit is gone.</strong></td><td>Setting a parameter and setting it back leaves an invisible, late undo step on top. Check the song after undoing.</td></tr>
-  <tr><td><strong>Volume is linear gain.</strong></td><td>1.0 = 0 dB, 3.162 = +10 dB, 0.5 ≈ −6 dB. <code>live_write_automation</code> maps dB onto 0..1, so on Studio Pro 8 its volume points top out at 0 dB.</td></tr>
+  <tr><td><strong>Volume is linear gain.</strong></td><td>1.0 = 0 dB, 3.162 = +10 dB, 0.5 ≈ −6 dB. <code>live_write_automation</code> used to map dB onto 0..1 only, which capped volume automation at 0 dB; it now finds the fader's top (+10 dB) first.</td></tr>
   <tr><td><strong>No live change feed.</strong></td><td>Subscribing to Studio Pro's change signals crashed it three times (on song close, after unsubscribing, at quit). <code>live_changes</code> compares snapshots instead.</td></tr>
   <tr><td><strong>Some things are not scriptable.</strong></td><td>Removing an instrument from the rack, Save As, mixdown export: they need a dialog or have no script path. The tools leave them to you.</td></tr>
 </table>

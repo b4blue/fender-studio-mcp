@@ -775,7 +775,7 @@ server.tool(
 
 server.tool(
   'live_write_automation',
-  "Write volume or pan automation on a channel in the running Studio One, along points [{at, db}] (volume in dB), [{at, pan}] (-1 left .. 1 right) or [{at, value}] (0..1; for volume that is live_set_channel's linear gain, so at most 0 dB), straight lines between them. Studio One gives scripts no way to add envelope points, so this plays the range once in real time with the channel in Write mode and the fader following the curve (audible, and it replaces that parameter's automation in the range), then leaves the channel in Read. Only runs with confirm: true. For fades inside one clip, prefer live_events fade_in/fade_out.",
+  "Write volume or pan automation on a channel in the running Studio One, along points [{at, db}] (volume in dB), [{at, pan}] (-1 left .. 1 right) or [{at, value}] (as live_set_channel takes it: for volume a linear gain, 1 = 0 dB, up to the fader's top, +10 dB on Studio Pro 8; for pan 0..1), straight lines between them. Studio One gives scripts no way to add envelope points, so this plays the range once in real time with the channel in Write mode and the fader following the curve (audible, and it replaces that parameter's automation in the range), then leaves the channel in Read. Only runs with confirm: true. For fades inside one clip, prefer live_events fade_in/fade_out.",
   {
     confirm: z.literal(true).describe('Must be true: the user asked for automation to be written'),
     channel: z.string(),

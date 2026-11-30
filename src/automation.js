@@ -19,11 +19,24 @@ export const parseDb = (text) => {
   return m ? Number(m[1]) : null;
 };
 
-// A fader table [normalised, dB] from Studio One's own display text, rising.
-async function faderTable(call, channel) {
+// The highest volume value the fader takes. Studio Pro 8's volume is a linear
+// gain that clamps at 3.1622 (+10 dB); a 0..1 fader (as Studio One 5 was
+// documented) clamps at 1. Asking for far more and reading back what stuck
+// finds it either way.
+async function faderMax(call, channel) {
+  const r = await call('setChannel', { channel, field: 'volume', value: 1000 });
+  return typeof r.after === 'number' && r.after > 1 ? r.after : 1;
+}
+
+// A fader table [value, dB] from Studio One's own display text, rising: 0..1
+// in even steps, then (when the fader goes above 1) on up to its top in equal
+// gain ratios, about 0.5 dB apart on Studio Pro 8.
+async function faderTable(call, channel, max) {
+  const values = [];
+  for (let i = 0; i <= 40; i++) values.push(i / 40);
+  for (let k = 1; max > 1 && k <= 20; k++) values.push(max ** (k / 20));
   const table = [];
-  for (let i = 0; i <= 40; i++) {
-    const v = i / 40;
+  for (const v of values) {
     const r = await call('setChannel', { channel, field: 'volume', value: v });
     const db = parseDb(r.text);
     if (db !== null) table.push([v, db]);
@@ -55,8 +68,9 @@ export function curveAt(curve, t) {
   return curve[curve.length - 1].v;
 }
 
-// points: [{ at, db | value | pan }]: db for volume, value 0..1 (normalised,
-// as live_set_channel takes it), pan -1 (left) .. 1 (right).
+// points: [{ at, db | value | pan }]: db for volume; value as live_set_channel
+// takes it (volume: a linear gain on Studio Pro 8, 1 = 0 dB, up to the fader's
+// top; pan: 0..1); pan -1 (left) .. 1 (right).
 export async function writeAutomation(call, { channel, parameter = 'volume', points }) {
   if (!['volume', 'pan'].includes(parameter)) throw new Error('parameter must be volume or pan');
   if (!Array.isArray(points) || points.length < 2) throw new Error('points: two or more { at, db | value | pan }');
@@ -67,6 +81,10 @@ export async function writeAutomation(call, { channel, parameter = 'volume', poi
 
   const seconds = await manyToSeconds(call, points.map((p) => p.at));
   let table = null;
+  let max = 1; // the highest value a point may have
+  if (parameter === 'volume' && points.some((p) => typeof p.db === 'number' || p.value > 1)) {
+    max = await faderMax(call, channel);
+  }
   const curve = [];
   for (const [i, p] of points.entries()) {
     let v;
@@ -74,10 +92,11 @@ export async function writeAutomation(call, { channel, parameter = 'volume', poi
       if (typeof p.pan === 'number') v = (Math.max(-1, Math.min(1, p.pan)) + 1) / 2;
       else if (typeof p.value === 'number') v = p.value;
     } else if (typeof p.db === 'number') {
-      table ??= await faderTable(call, channel);
+      table ??= await faderTable(call, channel, max);
       v = dbToFader(table, p.db);
     } else if (typeof p.value === 'number') v = p.value;
-    if (typeof v !== 'number' || v < 0 || v > 1) throw new Error(`point ${i + 1} needs ${parameter === 'pan' ? 'pan (-1..1) or value (0..1)' : 'db, or value (0..1)'}`);
+    const range = max > 1 ? `0..${Math.round(max * 1000) / 1000}` : '0..1';
+    if (typeof v !== 'number' || v < 0 || v > max) throw new Error(`point ${i + 1} needs ${parameter === 'pan' ? 'pan (-1..1) or value (0..1)' : `db, or value (${range})`}`);
     curve.push({ t: seconds[i], v });
   }
   curve.sort((a, b) => a.t - b.t);

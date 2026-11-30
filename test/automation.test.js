@@ -64,3 +64,48 @@ test('writeAutomation checks its input before touching anything', async () => {
   await assert.rejects(writeAutomation(call, { channel: 'Vox', points: [{ at: 2, value: 1 }, { at: 2, value: 0 }] }), /span some time/);
   assert.ok(!calls.includes('transport'), 'never started playback');
 });
+
+// A Studio Pro 8 volume fader: a linear gain, shown in dB, clamped at +10 dB.
+function sp8Host() {
+  const state = { volume: 1, playing: false, pos: 0, writes: [] };
+  const text = (g) => (g <= 0 ? '-oo' : Math.abs(20 * Math.log10(g)) < 0.05 ? '0dB' : (g > 1 ? '+' : '') + (20 * Math.log10(g)).toFixed(1));
+  const call = async (op, args = {}) => {
+    if (op === 'song') {
+      if (state.playing) state.pos += 0.25;
+      return { transport: { playing: state.playing, recording: false, position: { seconds: state.pos }, loop: false, precount: false, preroll: false } };
+    }
+    if (op === 'channels') return [{ label: 'Vox', automation: 'read' }];
+    if (op === 'setChannel') {
+      const before = state.volume;
+      state.volume = Math.max(0, Math.min(3.1622, args.value));
+      if (state.playing) state.writes.push(state.volume);
+      return { before, after: state.volume, text: text(state.volume) };
+    }
+    if (op === 'setTransport') {
+      if (args.positionSeconds !== undefined) state.pos = args.positionSeconds;
+      return {};
+    }
+    if (op === 'transport') state.playing = args.action === 'play';
+    return {};
+  };
+  return { call, state };
+}
+
+test('writeAutomation reaches above 0 dB on a linear-gain fader', async () => {
+  const { call, state } = sp8Host();
+  await writeAutomation(call, { channel: 'Vox', points: [{ at: 0, db: -6 }, { at: 4, db: 6 }] });
+  const top = Math.max(...state.writes);
+  assert.ok(top > 1.8 && top <= 2.01, `the ramp ends near +6 dB (gain 2), got ${top}`);
+  const firstDb = 20 * Math.log10(state.writes[0]);
+  assert.ok(firstDb > -6.5 && firstDb < -4, `the first write is just into the ramp from -6 dB, got ${firstDb} dB`);
+});
+
+test('writeAutomation takes volume values up to the fader top, and no further', async () => {
+  const { call, state } = sp8Host();
+  await writeAutomation(call, { channel: 'Vox', points: [{ at: 0, value: 1 }, { at: 2, value: 3 }] });
+  assert.ok(Math.max(...state.writes) > 2.5);
+  await assert.rejects(
+    writeAutomation(sp8Host().call, { channel: 'Vox', points: [{ at: 0, value: 1 }, { at: 2, value: 4 }] }),
+    /value \(0\.\.3\.162\)/,
+  );
+});
