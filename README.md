@@ -42,9 +42,9 @@ An independent project, not affiliated with or endorsed by Fender or PreSonus. S
 | `live_select_events` | Select every event on some tracks or on all of them, or clear the selection. Selection-based commands then act on those events, e.g. `Event/Mute Events`, `Edit/Split at Cursor`, `Event/Quantize`, `Track/Activate Next Layer` (switch takes), `Edit/Undo`. |
 | `live_set_loop` | Set the loop range in seconds or bars (e.g. `"9.1.1.0"` to `"17.1.1.0"`), and turn looping on or off. |
 | `live_takes` | A track's takes: list them (with names from the last save), switch to the next or previous take or to take N, add an empty take or duplicate the active one, unpack them to separate tracks, or recall a retrospective recording. |
-| `live_track_state` | Arm, monitor, mute, solo, hide or duplicate a track by name, or show all tracks. |
-| `live_edit_events` | Clip edits on one track: mute or unmute, quantize, transpose, split or trim at a time, merge, delete. |
-| `live_events` | One event on a track, by number (in time order) or name: list them (with gain and fades for audio), **edit** it (move to a position, move to another track, set or add gain in dB, fade in and out) as one undo step, **duplicate** it N times, or **copy** it to a position on any track (through the clipboard). |
+| `live_track_state` | Arm, monitor, mute, solo, hide or duplicate a track by name, or show all tracks. Duplicate copies the track with its events (`Track/Duplicate (complete)`; plain `Track/Duplicate` makes an empty track on Studio Pro 8) and reports the new track's name. |
+| `live_edit_events` | Clip edits on one track: mute or unmute, quantize, transpose, split or trim at a time, merge, delete. It refuses a track with no events, and a split or trim where no event spans the time: with nothing selected, Studio Pro applies these commands to every track. |
+| `live_events` | One event on a track, by number (in time order) or name: list them (with gain and fades for audio), **edit** it (move to a position, move to another track, keeping its position, set or add gain in dB, fade in and out) as one undo step, **duplicate** it N times, or **copy** it to a position on any track (through the clipboard). |
 | `live_add_track` | Add an audio (mono or stereo), instrument, folder or automation track. |
 | `live_meters` | Peak dB for every channel. With `duration_ms`, it samples during playback and reports the highest peak and any clipping. |
 | `live_save`, `live_undo`, `live_redo` | Save (optionally as a new version), and undo or redo edits, with a step count. Check the result rather than counting undo steps: see [Undo](#undo). |
@@ -124,6 +124,8 @@ To update: `git pull`, `npm install`, then `npm run setup` again, and restart St
 - Studio Pro 8 has no script command to remove an instrument from the rack; do that by hand.
 - For short A/B captures, compare the ungated `loudnessDeltaLu` rather than integrated LUFS (gating can hide the change). Expect about ±0.2 dB true peak and ±3 % width between identical captures.
 - Long `audio_capture` runs can exceed an MCP client's default 60 s request timeout.
+- With **Loop follows selection** on, Studio Pro moves the loop range whenever events are selected. The tools that select events for their own use (`live_edit_events`, `live_events` copy and duplicate) put the range back; `live_select_events` leaves it, since selecting is what you asked for.
+- On Studio Pro 8 the arrangement editor refuses `Edit/Copy` and `Edit/Paste` sent to it directly, so `live_events` copy falls back to the command table and checks that the paste landed.
 
 ### Configuration
 

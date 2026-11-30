@@ -281,15 +281,34 @@ mtoOps.editEvent = function (context, op) {
 		if (typeof op.fadeOut === "number" && mtoFn(audio, "createFadeOut")) { audio.createFadeOut(ev, ev.volumeCurve.fadeOutType || 0, Math.max(0, op.fadeOut), ev.volumeCurve.fadeOutBend || 0); done.push("fadeOut"); }
 		audio.executeImmediately = false;
 	}
+	var moved = ev;
 	if (typeof op.toTrack === "string") {
 		var dst = mtoTrack(context, op.toTrack);
 		if (dst.error) { f.executeImmediately = false; return dst; }
 		if (!mtoFn(f, "transferEvent")) { f.executeImmediately = false; return { error: "transferEvent is not available" }; }
+		var want = typeof op.to === "number" ? op.to : before.start;
+		var dstBefore = mtoEvents(dst.track);
 		f.transferEvent(ev, dst.track);
 		done.push("toTrack");
+		// Studio Pro 8 puts a transferred event at 0 s (and may hand back a new
+		// event object): find it on the target track and put it back in place.
+		var dstAfter = mtoEvents(dst.track);
+		if (dstAfter.indexOf(ev) < 0) {
+			var fresh = [];
+			for (var k = 0; k < dstAfter.length; k++) if (dstBefore.indexOf(dstAfter[k]) < 0) fresh.push(dstAfter[k]);
+			moved = fresh.length === 1 ? fresh[0] : null;
+		}
+		var at = moved ? mtoSeconds(moved.startTime) : null;
+		if (moved && want !== null && at !== null && Math.abs(at - want) > 0.0005) {
+			var back = mtoIn(context, want, moved.timeFormat);
+			if (back !== null && mtoFn(f, "moveEvent")) { f.moveEvent(moved, back); done.push("keptPosition"); }
+		}
 	}
 	f.executeImmediately = false;
-	return { track: op.track, before: before, after: mtoEventInfo(ev, pick.number), done: done };
+	if (!moved) return { track: op.track, before: before, done: done, warning: "the event moved to " + op.toTrack + " but could not be found there to check its position" };
+	var out = { track: op.track, before: before, after: mtoEventInfo(moved, pick.number), done: done };
+	if (typeof op.toTrack === "string") out.toTrack = op.toTrack;
+	return out;
 };
 
 // { track, event }: select just that event, so Edit/Duplicate, Copy and Paste act on it.

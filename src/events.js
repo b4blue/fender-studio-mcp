@@ -14,14 +14,31 @@ import { trackTask } from './tracks.js';
 import { toSeconds } from './time.js';
 
 // Edit commands go to the arrangement editor, not to whatever view has focus.
-// An older bridge without editorCommand gets the plain command.
+// An older bridge without editorCommand gets the plain command, and so does a
+// refusal: on Studio Pro 8.1.2 the editor's interpretCommand answers false for
+// Edit/Copy with an event selected and Copy enabled, while the same command
+// through the command table runs.
 export async function edit(call, name) {
+  let r;
   try {
-    return await call('editorCommand', { category: 'Edit', name });
+    r = await call('editorCommand', { category: 'Edit', name });
   } catch (e) {
     if (!/unknown op/.test(String(e.message))) throw e;
     return call('command', { category: 'Edit', name });
   }
+  if (r && r.executed) return r;
+  const plain = await call('command', { category: 'Edit', name });
+  return { ...plain, via: 'commands' };
+}
+
+// Selecting an event moves the loop to it when Studio Pro's "Loop follows
+// selection" is on (seen on 8.1.2); put the range back if it moved.
+async function restoreLoop(call, t0) {
+  const r = t0 && t0.loopRange;
+  if (!r || !r.start || !r.end) return;
+  const now = (await call('song').catch(() => null))?.transport?.loopRange;
+  if (now && Math.abs(now.start.seconds - r.start.seconds) < 0.0005 && Math.abs(now.end.seconds - r.end.seconds) < 0.0005) return;
+  await call('setLoop', { start: r.start.seconds, end: r.end.seconds }).catch(() => {});
 }
 
 async function restoreSelection(call, names) {
@@ -69,9 +86,16 @@ export async function liveEvents(call, a) {
       } finally {
         await call('command', { category: 'Edit', name: 'Deselect All' }).catch(() => {});
         await call('setTransport', { positionSeconds: song.transport.position.seconds }).catch(() => {});
+        await restoreLoop(call, song.transport);
         await restoreSelection(call, song.selectedTracks);
       }
-      const after = await list(call, target);
+      // Studio Pro 8 can land a paste just after the bridge answers.
+      let after = await list(call, target);
+      for (let i = 0; i < 10 && after.length <= before; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        after = await list(call, target);
+      }
+      if (action === 'copy' && after.length <= before) throw new Error(`the paste did not land on ${target} (no new event there)`);
       return {
         track: target,
         added: after.length - before,

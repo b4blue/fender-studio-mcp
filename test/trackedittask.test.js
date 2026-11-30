@@ -190,6 +190,36 @@ test("editEvent moves (seconds to the event's own beats), sets gain in dB, fades
   assert.equal(s.tracks.find((t) => t.name === 'Vox').events[0], s.clip);
 });
 
+// Studio Pro 8 puts a transferred event at 0 s; sometimes as a new event object.
+function sp8Transfer(s, { fresh = false } = {}) {
+  const t0 = (sec) => ({ seconds: sec, musical: sec * 2, as: (f) => (f === 2 ? sec * 2 : sec) });
+  s.context.functions.transferEvent = (e, dst) => {
+    for (const tr of s.tracks) tr.events = tr.events.filter((x) => x !== e);
+    const moved = fresh ? { ...e, volumeCurve: { ...e.volumeCurve } } : e;
+    const len = e.endTime.seconds - e.startTime.seconds;
+    moved.startTime = t0(0); moved.endTime = t0(len); moved.start = 0;
+    dst.events.push(moved);
+    s.log.push(['transfer', dst.name]);
+  };
+}
+
+for (const fresh of [false, true]) {
+  test(`editEvent to another track keeps the event's position on Studio Pro 8${fresh ? ' (new event object)' : ''}`, () => {
+    const t = load();
+    const s = song();
+    sp8Transfer(s, { fresh });
+    t.request([{ op: 'editEvent', track: 'Gtr', event: 1, toTrack: 'Vox' }, { op: 'editEvent', track: 'Vox', event: 1, to: 9, toTrack: 'Gtr' }]);
+    t.task.performEdit(s.context);
+    const [r1, r2] = t.result().results;
+    assert.deepEqual([r1.after.start, r1.after.end, r1.toTrack], [2, 6, 'Vox'], 'back at 2 s, where it was');
+    assert.deepEqual(r1.done, ['toTrack', 'keptPosition']);
+    assert.deepEqual([r2.after.start, r2.after.end], [9, 13], 'with `to`, at `to`');
+    const gtr = s.tracks.find((x) => x.name === 'Gtr');
+    assert.equal(gtr.events.length, 1);
+    assert.equal(gtr.events[0].startTime.seconds, 9);
+  });
+}
+
 test('editEvent: an unknown event number or track is an error and nothing changes', () => {
   const { results, s } = run([{ op: 'editEvent', track: 'Gtr', event: 2, to: 1 }, { op: 'editEvent', track: 'Bass', event: 1 }]);
   assert.match(results[0].error, /event 2 does not exist \(there are 1\)/);

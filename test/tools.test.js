@@ -100,6 +100,44 @@ test('editEvents: mute/unmute, split at bars, playhead restored, needs `at`', ()
   assert.match(ask('editEvents', { track: 'Nope', action: 'mute' }).error, /no track named/);
 });
 
+test('editEvents refuses a track with no events: Studio Pro would edit every track', () => {
+  const { ask, doc } = song();
+  const before = plain(ask('tracks', {}).result).map((t) => [t.name, t.events]);
+  assert.match(ask('editEvents', { track: 'Empty', action: 'split', at: 3 }).error, /no events on Empty/);
+  assert.match(ask('editEvents', { track: 'Empty', action: 'delete' }).error, /no events on Empty/);
+  assert.match(ask('editEvents', { track: 'Bass', action: 'split', at: 7 }).error, /no event on Bass spans 7/);
+  assert.match(ask('editEvents', { track: 'Bass', action: 'trimStart', at: 2 }).error, /no event on Bass spans 2/, 'an event edge is not inside');
+  assert.deepEqual(plain(ask('tracks', {}).result).map((t) => [t.name, t.events]), before, 'nothing split anywhere');
+  assert.equal(doc.params.primaryTime.value, 0, 'playhead put back after a refusal');
+});
+
+test('editEvents puts the loop back when selecting moved it (Loop follows selection)', () => {
+  const { ask, doc } = song();
+  doc.params.loopStart.value = 1;
+  doc.params.loopEnd.value = 3;
+  ask('editEvents', { track: 'Bass', action: 'split', at: 4 });
+  assert.deepEqual([doc.params.loopStart.value, doc.params.loopEnd.value], [1, 3]);
+});
+
+test('setLoop moves a range past its current end (end, start, end)', () => {
+  const { ask, doc } = song();
+  doc.params.loopStart.value = 2;
+  doc.params.loopEnd.value = 4;
+  const lp = doc.params;
+  const clamp = (k) => { const prm = lp[k]; const set = prm.setValue.bind(prm); prm.setValue = (v, n) => set(k === 'loopStart' ? Math.min(v, lp.loopEnd.value) : Math.max(v, lp.loopStart.value), n); };
+  clamp('loopStart'); clamp('loopEnd');
+  const r = plain(ask('setLoop', { start: 10, end: 12 }).result);
+  assert.deepEqual([r.loopRange.start.seconds, r.loopRange.end.seconds], [10, 12]);
+});
+
+test('trackState duplicate copies the events (Track/Duplicate (complete))', () => {
+  const { ask, doc } = song();
+  const r = plain(ask('trackState', { track: 'Bass', action: 'duplicate' }).result);
+  assert.equal(r.command, 'Track/Duplicate (complete)');
+  const copy = doc.objs.find((o) => o.name === 'Bass (2)');
+  assert.deepEqual(copy.currentEvents().map((e) => [e.start, e.end]), [[2, 6]]);
+});
+
 test('addTrack reports the new track; undo removes it', () => {
   const { ask } = song();
   assert.deepEqual(plain(ask('addTrack', {}).result), { added: ['Audio 1'], trackCount: 4 });

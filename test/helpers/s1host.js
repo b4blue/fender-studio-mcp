@@ -85,7 +85,7 @@ export function fakeDocument({ title = 'Live Song', tracks = [], tempo = 120 } =
   };
   return {
     params, objs, mainTrackList, consoleChannels,
-    addTrack: (name) => { objs.push(makeTrack({ name }, objs.length)); layout(); },
+    addTrack: (name, events) => { objs.push(makeTrack(events ? { name, events } : { name }, objs.length)); layout(); },
     removeTrack: (name) => { const k = objs.findIndex((o) => o.name === name); if (k >= 0) objs.splice(k, 1); layout(); },
     urls: {
       '://studioapp/DocumentManager': { activeDocument: { title, path: { url: `file:///songs/${title}/${title}.song` } } },

@@ -42,7 +42,15 @@ export function setup({ tracks, noSong = false, markers = [0, 300], plugins = []
   commands.push(
     { category: 'Edit', name: 'Deselect All', enabled: true, run: () => (eventsSelected = false) },
     { category: 'Edit', name: 'Select All', enabled: true, run: () => (eventsSelected = true) },
-    { category: 'Edit', name: 'Select All on Tracks', enabled: true, run: () => (eventsSelected = doc.mainTrackList.numSelectedTracks > 0) },
+    {
+      category: 'Edit', name: 'Select All on Tracks', enabled: true,
+      run: () => {
+        eventsSelected = doc.mainTrackList.numSelectedTracks > 0;
+        // Studio Pro's "Loop follows selection": the loop jumps to the selected events.
+        const mine = sel() ? sel().currentEvents() : [];
+        if (mine.length) { p.loopStart.value = Math.min(...mine.map((e) => e.start)); p.loopEnd.value = Math.max(...mine.map((e) => e.end)); }
+      },
+    },
   );
   // Undo history. `apply` acts on the current selection and returns the
   // { undo, redo } pair for the objects it changed, as Studio One's history does.
@@ -72,13 +80,27 @@ export function setup({ tracks, noSong = false, markers = [0, 300], plugins = []
   for (const [name, key] of [['Arm', 'recordArmed'], ['Monitor', 'monitor'], ['Mute', 'mute'], ['Solo', 'solo']])
     undoable('Track', name, () => setter(sel(), key, !sel()[key]), () => !!sel());
   undoable('Track', 'Hide', () => setter(sel(), 'hidden', true), () => !!sel());
+  // Studio Pro 8: Track/Duplicate copies the track without its events,
+  // "Duplicate (complete)" with them.
+  const dupTrack = (withEvents) => () => {
+    const src = sel();
+    const name = `${src.name} (2)`;
+    const events = withEvents ? src.currentEvents().map((e) => ({ ...e })) : undefined;
+    doc.addTrack(name, events);
+    return { undo: () => doc.removeTrack(name), redo: () => doc.addTrack(name, events) };
+  };
+  undoable('Track', 'Duplicate', dupTrack(false), () => !!sel());
+  undoable('Track', 'Duplicate (complete)', dupTrack(true), () => !!sel());
   undoable('Track', 'Add Audio Track (mono)', () => {
     doc.addTrack('Audio 1');
     return { undo: () => doc.removeTrack('Audio 1'), redo: () => doc.addTrack('Audio 1') };
   });
-  // Event edits act on selected events of the selected track.
-  // Selected events: the selected track's, or every track's after Edit/Select All.
-  const evs = () => (sel() ? sel().currentEvents() : doc.objs.flatMap((o) => o.currentEvents()));
+  // Event edits act on selected events of the selected track. As on Studio Pro 8,
+  // with none selected (no track, or a track without events) they hit every track.
+  const evs = () => {
+    const mine = sel() ? sel().currentEvents() : [];
+    return mine.length ? mine : doc.objs.flatMap((o) => o.currentEvents());
+  };
   const edit = (category, name, fn) => undoable(category, name, () => {
     const targets = evs();
     const before = targets.map((e) => ({ ...e }));

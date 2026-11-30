@@ -663,6 +663,9 @@ class Bridge {
     setLoop(args) {
         const tp = this.transportPanel();
         if (!tp) return fail("no song open");
+        // End, start, end: a new start past the current end (or a new end before
+        // the current start) would otherwise be refused or clamped.
+        if (args.end !== undefined && args.start !== undefined) { const r = setTime(tp.findParameter("loopEnd"), args.end); if (isFail(r)) return r; }
         if (args.start !== undefined) { const r = setTime(tp.findParameter("loopStart"), args.start); if (isFail(r)) return r; }
         if (args.end !== undefined) { const r = setTime(tp.findParameter("loopEnd"), args.end); if (isFail(r)) return r; }
         if (args.enable !== undefined) {
@@ -726,12 +729,16 @@ class Bridge {
         const actions = { arm: "Arm", monitor: "Monitor", mute: "Mute", solo: "Solo", hide: "Hide", duplicate: "Duplicate", showAll: null };
         if (!(args.action in actions)) return fail("action must be one of " + Object.keys(actions).join(", "));
         if (args.action === "showAll") return this.run("Edit", "Show All Tracks");
-        const r = this.withTrack(args.track, () => this.run("Track", actions[args.action]));
+        // Track/Duplicate copies the track without its events on Studio Pro 8;
+        // "Duplicate (complete)" brings the events along.
+        let command = actions[args.action];
+        if (args.action === "duplicate" && Host.GUI.Commands.findCommand("Track", "Duplicate (complete)")) command = "Duplicate (complete)";
+        const r = this.withTrack(args.track, () => this.run("Track", command));
         if (isFail(r)) return r;
         const ch = this.component && has(this.component, "channels", "function") ? this.component.channels() : null;
         const t = this.trackInfo(args.track);
         const channel = Array.isArray(ch) && t ? ch.find(c => c.label === t.channel) || null : null;
-        return { track: args.track, action: args.action, channel: channel };
+        return { track: args.track, action: args.action, command: "Track/" + command, channel: channel };
     }
 
     // Selection-based clip edits on one track; the playhead is restored.
@@ -750,8 +757,20 @@ class Bridge {
         if (!tp) return fail("no song open");
         const pt = tp.findParameter("primaryTime");
         const home = pt.value;
+        // Selecting events moves the loop when Studio Pro's "Loop follows selection"
+        // is on; put it back afterwards (seen on Studio Pro 8.1.2).
+        const loop = saveLoop(tp);
         if (atCursor) { const r = setTime(pt, args.at); if (isFail(r)) return r; }
-        const r = this.withTrack(args.track, () => {
+        const at = pt.value;
+        const r = this.withTrack(args.track, (list) => {
+            // With no event selected, Studio Pro applies Split at Cursor, the trims
+            // and Delete to EVERY track (seen on 8.1.2). So act only when the track
+            // has events, and for the cursor edits one that spans the cursor.
+            const t = selectedTracks(list)[0];
+            const events = t ? trackEvents(t) : [];
+            if (!events.length) return fail("no events on " + args.track + ": nothing to " + args.action);
+            if (atCursor && !events.some(e => e.start !== null && e.end !== null && e.start < at - 0.0005 && e.end > at + 0.0005))
+                return fail("no event on " + args.track + " spans " + args.at + " (" + Math.round(at * 1000) / 1000 + " s): nothing to " + args.action);
             const sel = this.command({ category: "Edit", name: "Select All on Tracks" });
             if (isFail(sel)) return sel;
             const done = this.run(cmd[0], cmd[1]);
@@ -759,6 +778,7 @@ class Bridge {
             return done;
         });
         pt.setValue(home, true);
+        restoreLoop(tp, loop);
         if (isFail(r)) return r;
         const t = this.trackInfo(args.track);
         return { track: args.track, action: args.action, events: t ? t.events : [] };
@@ -852,6 +872,21 @@ function setTime(param, value) {
         return null;
     }
     return fail("time must be seconds (number) or bars like \"9.1.1.0\"");
+}
+
+// The loop range, to put back after something that selects events.
+function saveLoop(tp) {
+    const s = tp && has(tp, "findParameter", "function") ? tp.findParameter("loopStart") : null;
+    const e = tp && has(tp, "findParameter", "function") ? tp.findParameter("loopEnd") : null;
+    return s && e && has(s, "setValue", "function") && has(e, "setValue", "function") ? { s: s, e: e, start: s.value, end: e.value } : null;
+}
+
+function restoreLoop(tp, loop) {
+    if (!loop || (loop.s.value === loop.start && loop.e.value === loop.end)) return;
+    // End, start, end: whichever order the new range needs, it ends up right.
+    loop.e.setValue(loop.end, true);
+    loop.s.setValue(loop.start, true);
+    loop.e.setValue(loop.end, true);
 }
 
 function seconds(time) {

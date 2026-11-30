@@ -163,10 +163,28 @@ export async function addTrack(call, args = {}) {
   return { added, trackCount: (await call('song')).trackCount };
 }
 
+// Duplicate a track with its events (Track/Duplicate (complete) where Studio One
+// has it). The copy lands just after the bridge answers on Studio Pro 8, so read
+// until it shows, and say what it is called and what it holds.
+async function duplicateTrack(call, args) {
+  const names0 = (await call('tracks', { events: false })).map((t) => t.name);
+  const r = await call('trackState', args);
+  const tracks = await until(() => call('tracks', { maxEvents: 0 }), (ts) => ts.length > names0.length);
+  const left = [...names0];
+  const added = tracks.filter((t) => { const i = left.indexOf(t.name); if (i < 0) return true; left.splice(i, 1); return false; });
+  const source = tracks.find((t) => t.name === args.track);
+  return {
+    ...r,
+    added: added.map((t) => ({ name: t.name, eventCount: t.eventCount })),
+    sourceEventCount: source ? source.eventCount : null,
+  };
+}
+
 // Toggle arm/monitor/mute/solo on a track. On Studio Pro 8 the toggle lands just
 // after the bridge answers, so read the channel until it differs from before.
 const TOGGLES = { arm: 'recordArmed', monitor: 'monitor', mute: 'mute', solo: 'solo' };
 export async function trackState(call, args) {
+  if (args.action === 'duplicate') return duplicateTrack(call, args);
   const field = TOGGLES[args.action];
   if (!field) return call('trackState', args);
   const label = (await findTrack(call, args.track)).channel;
