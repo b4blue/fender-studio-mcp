@@ -37,6 +37,10 @@ import { panner } from './panner.js';
 
 const json = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 1) }] });
 const fail = (message) => ({ content: [{ type: 'text', text: message }], isError: true });
+// Checked on Studio Pro 8.2.2: a third-party plug-in's Device answers findParameter
+// to no name (UI titles, indexes, numeric or prefixed ids), and nothing lists them.
+const THIRD_PARTY_NOTE =
+  'Only PreSonus plug-ins can be read or set: Studio One does not expose third-party (VST, AU) plug-in parameters to scripts. For PreSonus plug-ins, use the internal names live_plugin_params lists (e.g. "lowcut.lcfreq"), not the titles shown in the UI';
 const guard = (fn) => async (args) => {
   try {
     return json(await fn(args));
@@ -535,12 +539,12 @@ server.tool(
 
 server.tool(
   'live_plugin_params',
-  "Parameters of one plug-in on a channel in the running Studio One (slot from live_inserts): name, value, display text (e.g. \"2.0:1\", \"-12.0 dB\"), range and normalised value. Studio One cannot list a plug-in's parameters, so names come from its presets and Studio One's remote-control map; this works for PreSonus plug-ins. For others, pass the names in `params`.",
+  "Parameters of one plug-in on a channel in the running Studio One (slot from live_inserts): name, value, display text (e.g. \"2.0:1\", \"-12.0 dB\"), range and normalised value. PreSonus plug-ins only: Studio One cannot list a plug-in's parameters, so names come from its presets and Studio One's remote-control map. Third-party (VST, AU) plug-ins cannot be read or set: Studio One's script interface does not expose their parameters under any name (titles shown in the UI do not work).",
   {
     channel: z.string(),
     slot: z.number().int(),
     filter: z.string().optional().describe('Only parameters whose name contains this (e.g. "comp", "freq")'),
-    params: z.array(z.string()).optional().describe('Exact parameter names to read instead of the discovered ones'),
+    params: z.array(z.string()).optional().describe('Exact internal names to read instead of the discovered ones (e.g. "lowcut.lcfreq" on Pro EQ), not the titles shown in the UI'),
   },
   guard(async ({ channel, slot, filter, params }) => {
     const rack = (await call('inserts', { channel }))[0];
@@ -549,7 +553,7 @@ server.tool(
     const known = params?.length ? { names: params, sources: ['params'] } : pluginParamNames(plug.name);
     const want = filter ? known.names.filter((n) => n.toLowerCase().includes(filter.toLowerCase())) : known.names;
     if (!want.length) {
-      return { channel, slot, plugin: plug.name, params: [], note: known.names.length ? `no parameter name contains "${filter}"` : `no parameter names known for ${plug.name}; pass them in params` };
+      return { channel, slot, plugin: plug.name, params: [], note: known.names.length ? `no parameter name contains "${filter}"` : `no parameter names known for ${plug.name}. ${THIRD_PARTY_NOTE}` };
     }
     const r = await call('pluginParams', { channel, slot, names: want });
     // Discovered names the plug-in does not answer to are noise (other versions, UI state); given ones are not.
@@ -559,7 +563,7 @@ server.tool(
 
 server.tool(
   'live_set_plugin_param',
-  'Set one plug-in parameter on a channel in the running Studio One (names from live_plugin_params). Give exactly one of: text, as Studio One displays it (e.g. "4.0:1", "-12 dB", "Standard"); normalized, 0..1; or value, the raw value within its min..max. Returns before/after; to revert, set the "before" value.',
+  'Set one plug-in parameter on a channel in the running Studio One (PreSonus plug-ins only; names from live_plugin_params). Give exactly one of: text, as Studio One displays it (e.g. "4.0:1", "-12 dB", "Standard"); normalized, 0..1; or value, the raw value within its min..max. Returns before/after; to revert, set the "before" value.',
   {
     channel: z.string(),
     slot: z.number().int(),
@@ -571,7 +575,10 @@ server.tool(
   guard((a) => {
     const given = ['text', 'normalized', 'value'].filter((k) => a[k] !== undefined);
     if (given.length !== 1) throw new Error('give exactly one of text, normalized or value');
-    return call('setPluginParam', a);
+    return call('setPluginParam', a).catch((e) => {
+      if (/no parameter/.test(e.message)) e.message += `. ${THIRD_PARTY_NOTE}`;
+      throw e;
+    });
   }),
 );
 
