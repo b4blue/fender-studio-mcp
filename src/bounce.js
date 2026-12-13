@@ -62,6 +62,16 @@ export async function bounce(call, { track, mode = 'inPlace' }, deps = {}) {
     await call('selectEvents', { none: true }).catch(() => {});
     for (const [i, name] of song0.selectedTracks.entries()) await call('selectTrack', { name, exclusive: i === 0 }).catch(() => {});
   }
+  // From here the edit is in the song: mark any error so a caller can undo it.
+  try {
+    return await describe(call, { track, mode, song0, src, since }, deps);
+  } catch (e) {
+    if (e && typeof e === 'object') e.bounced = true;
+    throw e;
+  }
+}
+
+async function describe(call, { track, mode, song0, src, since }, deps) {
   const after = await call('tracks', { name: track });
   const wav = (deps.newestBounceWav || newestBounceWav)(songPath(song0), since);
   const note =

@@ -87,3 +87,16 @@ test('refuses: playing, ambiguous or unknown track, no events, bad mode', async 
   assert.deepEqual(b.selected(), ['Keys'], 'selection restored after a refusal too');
   await assert.rejects(bounce(bridge().call, { track: 'Gtr', mode: 'stems' }), /mode must be/);
 });
+
+test('marks errors raised after the bounce ran (so a caller can undo); refusals stay unmarked', async () => {
+  const b = bridge();
+  const call = async (op, a) => {
+    if (op === 'tracks' && a.name) throw new Error('bridge timed out');
+    return b.call(op, a);
+  };
+  const err = await bounce(call, { track: 'Gtr' }).catch((e) => e);
+  assert.match(err.message, /timed out/);
+  assert.equal(err.bounced, true);
+  const refused = await bounce(bridge().call, { track: 'Empty' }).catch((e) => e);
+  assert.equal(refused.bounced, undefined, 'nothing was bounced, so nothing to undo');
+});
