@@ -353,7 +353,11 @@ class Bridge {
         let ev;
         while (it && (ev = it.next())) {
             if (!has(ev, "createSequenceIterator", "function")) continue;
-            const part = { name: has(ev, "name", "string") ? ev.name : "", start: seconds(ev.startTime), end: seconds(ev.endTime), muted: !!ev.isMuted, notes: [], noteCount: 0 };
+            const part = {
+                name: has(ev, "name", "string") ? ev.name : "", start: seconds(ev.startTime), end: seconds(ev.endTime),
+                startBeat: ev.startTime && has(ev.startTime, "musical", "number") ? Math.round(ev.startTime.musical * 1000) / 1000 : null,
+                muted: !!ev.isMuted, notes: [], noteCount: 0,
+            };
             const ni = ev.createSequenceIterator();
             while (ni && has(ni, "done", "function") && !ni.done()) {
                 const n = ni.next();
@@ -457,10 +461,31 @@ class Bridge {
     editNotes(args) {
         if (!Array.isArray(args.ops) || !args.ops.length) return fail("ops: one or more edit operations");
         if (!Host.GUI.Commands.findCommand("Musical Functions", "MCP Edit")) return fail("the MCP Edit task is not installed: reinstall the device, then restart Studio One");
+        // Requests are in song beats; the task places notes by part-relative
+        // time on Studio Pro 8. It gets each part's start, note count and first
+        // notes, to match its parts and find their offsets.
+        const before = this.notes({ track: args.track, maxNotes: 100000 });
+        if (isFail(before)) return before;
+        const res = this.runEdit(args.track, args.ops, editParts(before.parts));
+        if (isFail(res)) return res;
+        const max = args.maxNotes === undefined ? 100 : args.maxNotes;
+        const after = this.notes({ track: args.track, maxNotes: max });
+        const out = { track: args.track, applied: res.applied, errors: res.errors, notesBefore: res.notesBefore, regions: res.regions };
+        if (isFail(after)) out.parts = null;
+        else {
+            out.notesAfter = after.parts.reduce((a, p) => a + p.noteCount, 0);
+            out.parts = after.parts;
+            out.truncated = after.truncated;
+        }
+        return out;
+    }
+
+    // One run of the MCP Edit task on a track's parts (selection restored).
+    runEdit(track, ops, parts) {
         const id = newSession();
         this.mailbox.write("edit-result.json", { id: null });
-        this.mailbox.write("edit-request.json", { id: id, ops: args.ops });
-        const r = this.withTrack(args.track, () => {
+        this.mailbox.write("edit-request.json", parts ? { id: id, ops: ops, parts: parts } : { id: id, ops: ops });
+        const r = this.withTrack(track, () => {
             const sel = this.command({ category: "Edit", name: "Select All on Tracks" });
             if (isFail(sel)) return sel;
             const done = this.run("Musical Functions", "MCP Edit");
@@ -471,8 +496,7 @@ class Bridge {
         const res = this.mailbox.read("edit-result.json");
         if (!res || res.id !== id) return fail("the edit task did not report back (is the track's part empty of notes and not selectable?)");
         if (res.error) return fail(res.error);
-        const after = this.notes({ track: args.track });
-        return { track: args.track, applied: res.applied, errors: res.errors, notesBefore: res.notesBefore, parts: isFail(after) ? null : after.parts };
+        return res;
     }
 
     selectTrack(args) {
@@ -887,6 +911,20 @@ function restoreLoop(tp, loop) {
     loop.e.setValue(loop.end, true);
     loop.s.setValue(loop.start, true);
     loop.e.setValue(loop.end, true);
+}
+
+// What the edit task needs to find each part's offset (McpEdit.js mcpRegions):
+// start beat, note count, first note's beat, and the first notes as
+// [beat - first beat, pitch] to tell the parts apart.
+function editParts(parts) {
+    return parts.map(p => {
+        const rows = p.notes.filter(n => typeof n.beat === "number").map(n => [n.beat, n.pitch]);
+        rows.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        return {
+            startBeat: p.startBeat, count: rows.length, minBeat: rows.length ? rows[0][0] : null,
+            shape: rows.slice(0, 8).map(r => [Math.round((r[0] - rows[0][0]) * 1000) / 1000, r[1]]),
+        };
+    });
 }
 
 function seconds(time) {

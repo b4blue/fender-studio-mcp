@@ -193,3 +193,28 @@ test('notes: per part, pitch / velocity 0-127 / times / beats; audio events skip
   assert.deepEqual(plain(ask('notes', { track: 'Vox' }).result).parts, []);
   assert.match(ask('notes', { track: 'Nope' }).error, /no track named Nope/);
 });
+
+// The MCP Edit task stands in here: it records each request and answers it.
+test('editNotes: sends each part\'s start, count and first notes; a short note list comes back', async () => {
+  const { MAILBOX } = await import('./helpers/s1host.js');
+  const requests = [];
+  let hostRef = null;
+  const task = {
+    category: 'Musical Functions', name: 'MCP Edit', enabled: true,
+    run: () => {
+      const req = JSON.parse(hostRef.files.get(MAILBOX + 'edit-request.json').replace(/^﻿/, ''));
+      requests.push(req);
+      hostRef.files.set(MAILBOX + 'edit-result.json', JSON.stringify({ id: req.id, applied: [{ op: 'velocity', notes: 2 }], errors: [], notesBefore: 2, regions: [{ notes: 2, offset: 0, via: 'notes' }] }) + '\n');
+    },
+  };
+  const { ask, host } = setup({
+    extraCommands: [task],
+    tracks: [{ name: 'Keys', mediaType: 'Music', events: [{ name: 'Riff', start: 2, end: 8, notes: [{ pitch: 64, velocity: 0.8, start: 2.5, end: 2.6 }, { pitch: 53, velocity: 1, start: 2.25, end: 2.3 }] }] }],
+  });
+  hostRef = host;
+  const r = plain(ask('editNotes', { track: 'Keys', ops: [{ op: 'velocity', set: 90 }], maxNotes: 1 }).result);
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].parts, [{ startBeat: null, count: 2, minBeat: 4.5, shape: [[0, 53], [0.5, 64]] }]);
+  assert.deepEqual(r.regions, [{ notes: 2, offset: 0, via: 'notes' }]);
+  assert.deepEqual([r.notesAfter, r.parts[0].notes.length, r.truncated], [2, 1, true]);
+});
