@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { capture, analyze, audioCapabilities, analyzeTrack, python } from '../src/audio.js';
+import { capture, analyze, audioCapabilities, analyzeTrack, studioPid, python } from '../src/audio.js';
 
 function bridge({ playing = false, recording = false, click = true, precount = false } = {}) {
   const calls = [];
@@ -108,6 +108,46 @@ test('analyzeTrack: bounces, analyzes the rendered wav, then undoes the bounce',
     /save the song/,
   );
   assert.ok(undo.includes('undo'));
+});
+
+test('analyzeTrack: restores the loop range the bounce moved, after the undo', async () => {
+  const calls = [];
+  const song = { transport: { loop: true, loopRange: { start: { seconds: 0 }, end: { seconds: 5.3 } } } };
+  const call = async (op, a) => { calls.push([op, a]); return op === 'song' ? song : {}; };
+  const doBounce = async () => ({ mode: 'inPlace', wav: '/s/Bounces/Gtr.wav' });
+  await analyzeTrack(call, { track: 'Gtr', plot: false }, { doBounce, doAnalyze: async () => ({}) });
+  const ops = calls.map(([op]) => op);
+  assert.deepEqual(calls.find(([op]) => op === 'setLoop')[1], { start: 0, end: 5.3, enable: true });
+  assert.ok(ops.indexOf('undo') < ops.indexOf('setLoop'), 'loop restored last');
+
+  // Restored on the error path too.
+  const failed = [];
+  await assert.rejects(analyzeTrack(async (op, a) => (failed.push(op), op === 'song' ? song : {}), { track: 'Gtr' },
+    { doBounce, doAnalyze: async () => { throw new Error('analysis failed'); } }), /analysis failed/);
+  assert.ok(failed.includes('undo') && failed.includes('setLoop'));
+});
+
+test('analyzeTrack: undoes a bounce that failed partway, but not one that never ran', async () => {
+  const partial = [];
+  const late = Object.assign(new Error('bridge timed out'), { bounced: true });
+  await assert.rejects(analyzeTrack(async (op) => (partial.push(op), {}), { track: 'Gtr' },
+    { doBounce: async () => { throw late; } }), /timed out/);
+  assert.ok(partial.includes('undo'), 'the edit that happened is undone');
+
+  const early = [];
+  await assert.rejects(analyzeTrack(async (op) => (early.push(op), {}), { track: 'Gtr' },
+    { doBounce: async () => { throw new Error('no events to bounce'); } }), /no events/);
+  assert.ok(!early.includes('undo'), 'no undo when nothing was bounced (it would undo the user\'s own edit)');
+});
+
+test('studioPid on Windows: lists every process and accepts Studio Pro or Studio One', () => {
+  let args;
+  const exec = (cmd, a) => { args = a; return '"svchost.exe","100","Services","0","1 K"\r\n"studioapp.exe","4242","Console","1","9 K"\r\n'; };
+  assert.equal(studioPid({ exec, win: true }), 4242);
+  assert.ok(!args.includes('/fi'), 'no image-name filter');
+  assert.equal(studioPid({ exec: () => '"Studio One.exe","77","Console","1","9 K"', win: true }), 77);
+  assert.equal(studioPid({ exec: () => '"Studio Pro.exe","88","Console","1","9 K"', win: true }), 88);
+  assert.equal(studioPid({ exec: () => '"notepad.exe","5","Console","1","1 K"', win: true }), null);
 });
 
 test('audioCapabilities: macOS taps the process; Windows depends on a loopback endpoint', async () => {

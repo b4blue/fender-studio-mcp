@@ -38,16 +38,17 @@ export function runJson(cmd, args, timeoutMs) {
   });
 }
 
-export function studioPid() {
+export function studioPid({ exec = execFileSync, win = isWin } = {}) {
   try {
-    if (isWin) {
+    if (win) {
       // tasklist is the portable "is it running"; the PID is unused by the WASAPI
       // capturer (it loops back a device, not a process) but keeps the same check.
-      const out = execFileSync('tasklist', ['/fi', 'imagename eq Studio Pro.exe', '/nh', '/fo', 'csv'], { encoding: 'utf8' });
-      const m = out.match(/"(?:Studio Pro\.exe|studioapp\.exe)","(\d+)"/i);
+      // No /fi filter: one image-name filter would hide the other app names.
+      const out = exec('tasklist', ['/nh', '/fo', 'csv'], { encoding: 'utf8' });
+      const m = out.match(/"(?:Studio Pro\.exe|Studio One\.exe|studioapp\.exe)","(\d+)"/i);
       return m ? Number(m[1]) : null;
     }
-    const pids = execFileSync('pgrep', ['-f', '/Contents/MacOS/(studioapp|Studio Pro)( |$)'], { encoding: 'utf8' }).trim().split('\n');
+    const pids = exec('pgrep', ['-f', '/Contents/MacOS/(studioapp|Studio Pro)( |$)'], { encoding: 'utf8' }).trim().split('\n');
     return Number(pids[0]) || null;
   } catch {
     return null;
@@ -191,16 +192,29 @@ export async function analyze({ file, reference, sections, segment, plot = true 
 // bounced event in the song.
 export async function analyzeTrack(call, { track, mode = 'inPlace', reference, keepBounce = false, plot = true } = {}, deps = {}) {
   const { doBounce = bounce, doAnalyze = analyze } = deps;
-  const b = await doBounce(call, { track, mode });
-  if (!b.wav) {
-    if (!keepBounce) await call('undo').catch(() => {});
-    throw new Error('could not locate the rendered .wav (save the song to disk first). The bounce was undone.');
-  }
-  let analysis;
+  // With "Loop follows selection" on, selecting the track's events for the bounce
+  // moves the loop range, and undo doesn't put it back: save it and restore it last
+  // (after the undo, which re-selects the track and can move it again).
+  const t = (await call('song'))?.transport;
+  const loop = t?.loopRange?.start && t?.loopRange?.end
+    ? { start: t.loopRange.start.seconds, end: t.loopRange.end.seconds, enable: !!t.loop }
+    : null;
+  let b;
+  let bounced = false;
   try {
-    analysis = await doAnalyze({ file: b.wav, reference, plot });
+    try {
+      b = await doBounce(call, { track, mode });
+      bounced = true;
+    } catch (e) {
+      // bounce() marks errors raised after the bounce command already ran.
+      if (e?.bounced) bounced = true;
+      throw e;
+    }
+    if (!b.wav) throw new Error(`could not locate the rendered .wav (save the song to disk first).${keepBounce ? '' : ' The bounce was undone.'}`);
+    const analysis = await doAnalyze({ file: b.wav, reference, plot });
+    return { track, mode: b.mode, wav: b.wav, bounceUndone: !keepBounce, analysis };
   } finally {
-    if (!keepBounce) await call('undo').catch(() => {});
+    if (bounced && !keepBounce) await call('undo').catch(() => {});
+    if (loop) await call('setLoop', loop).catch(() => {});
   }
-  return { track, mode: b.mode, wav: b.wav, bounceUndone: !keepBounce, analysis };
 }
