@@ -116,11 +116,22 @@ export const KEYS_NOTES = [
   { start: 12.5, pitch: 67, noteId: 3, length: 0.5, velocity: 0.5 }, // after the part's end: hidden
 ];
 
-export function writeSong(path, { title = 'Fixture Song', extras = false } = {}) {
+// An audio track whose event is in absolute time (timeFormat="0": seconds), as
+// Studio Pro 8 saves imported stems. 14 s = beat 28; it ends at 18 s, past the
+// tempo change at beat 32 (16 s), so beat 34.
+const clickTrack = `
+      <MediaTrack mediaType="Audio" name="Click" trackID="{TR-CLICK}" timeFormat="2">
+        <List x:id="Layers"><Attributes id="0" layerName="Click.1"><List x:id="Events">
+          <AudioEvent clipID="{CLIP-1}" start="14" timeFormat="0" length="4" offset="1.5" name="Click(9)"/>
+        </List></Attributes></List>
+      </MediaTrack>`;
+
+export function writeSong(path, { title = 'Fixture Song', extras = false, secondsEvent = false } = {}) {
   mkdirSync(dirname(path), { recursive: true });
   const files = {
     'metainfo.xml': strToU8(metaXml.replace('Fixture Song', title)),
-    'Song/song.xml': strToU8(extras ? songXml.replace('<ArrangerTrack', `${keysTrack}\n      <ArrangerTrack`) : songXml),
+    'Song/song.xml': strToU8(songXml.replace('<ArrangerTrack',
+      `${extras ? keysTrack : ''}${secondsEvent ? clickTrack : ''}\n      <ArrangerTrack`)),
     'Song/mediapool.xml': strToU8(extras ? mediaXml.replace('</MediaFolder></Attributes>', `</MediaFolder>${keysClip}</Attributes>`) : mediaXml),
     'Devices/audiomixer.xml': strToU8(extras
       ? mixerXml

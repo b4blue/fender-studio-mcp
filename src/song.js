@@ -3,6 +3,9 @@
 // Units, verified against songs saved by Studio One 5.5.2:
 //  - Event/marker positions with timeFormat="2" are in quarter-note beats.
 //    (An audio event's `length` is exactly frameCount / sampleRate * bpm / 60.)
+//  - Events with timeFormat="0" (audio in absolute time) keep `start`, `length`
+//    and `offset` in seconds. Verified on Studio Pro 8.2: a stem's `length`
+//    equals its file's duration in seconds (issue #4).
 //  - TempoMapSegment `tempo` is seconds per quarter note (0.5 = 120 bpm).
 //  - Mixer `gain` is linear amplitude; `pan` is 0..1 with 0.5 centre.
 import { readFileSync, statSync } from 'node:fs';
@@ -98,6 +101,7 @@ export function buildTimeline(songRoot) {
     lengthSeconds: num(root && root.attrs.length, null),
     at,
     atSeconds: (secs) => at(secondsToBeats(secs)),
+    secondsToBeats,
     span: (start, length) => ({
       start: at(start),
       lengthBeats: round(length),
@@ -154,14 +158,22 @@ export function readMediaPool(poolRoot) {
 const EVENT_TAGS = /Event$|^MusicPart$|^AudioPart$|^Part$/;
 
 function readEvent(ev, t, media) {
-  const start = num(ev.attrs.start);
-  const length = num(ev.attrs.length);
+  // timeFormat="0": start/length/offset are seconds; otherwise quarter-note beats.
+  const inSeconds = ev.attrs.timeFormat === '0';
+  let start = num(ev.attrs.start);
+  let length = num(ev.attrs.length);
+  if (inSeconds) {
+    const endBeats = t.secondsToBeats(start + length);
+    start = t.secondsToBeats(start);
+    length = endBeats - start;
+  }
   const out = { type: ev.tag, name: ev.attrs.name || '', ...t.span(start, length) };
   if (ev.attrs.clipID) {
     const clip = media.get(ev.attrs.clipID);
     out.file = clip ? clip.file : null;
     out.clipId = ev.attrs.clipID;
-    if (ev.attrs.offset) out.clipOffsetBeats = round(num(ev.attrs.offset));
+    // An offset into the clip in seconds has no beat equivalent without the clip's tempo.
+    if (ev.attrs.offset) out[inSeconds ? 'clipOffsetSeconds' : 'clipOffsetBeats'] = round(num(ev.attrs.offset));
   }
   if (ev.attrs.mute === '1') out.muted = true;
   if (ev.attrs.color) out.color = ev.attrs.color;

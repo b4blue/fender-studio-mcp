@@ -31,6 +31,16 @@ test('takes: active layer drives track events; positions cross tempo and meter c
   assert.equal(vox.layers[0].events[0].file, '/tmp/Media/Vox 1.wav', 'file URLs are decoded');
 });
 
+test('timeFormat="0" events are in seconds, not beats (issue #4)', () => {
+  const ev = readSong(fixture({ secondsEvent: true })).tracks.find((t) => t.name === 'Click').events[0];
+  assert.equal(ev.name, 'Click(9)');
+  // 14 s at 120 bpm = beat 28 (bar 8); 18 s is 2 beats past the change to 60 bpm at beat 32.
+  assert.deepEqual([ev.start.seconds, ev.start.beats, ev.start.bar, ev.start.beat], [14, 28, 8, 1]);
+  assert.deepEqual([ev.lengthSeconds, ev.lengthBeats], [4, 6]);
+  assert.equal(ev.clipOffsetSeconds, 1.5);
+  assert.equal(ev.clipOffsetBeats, undefined);
+});
+
 test('mixer: dB, pan, mute, inserts without rack state entries', () => {
   const s = readSong(fixture());
   const vox = s.mixer.find((c) => c.label === 'Vox');
