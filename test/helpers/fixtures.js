@@ -116,11 +116,18 @@ export const KEYS_NOTES = [
   { start: 12.5, pitch: 67, noteId: 3, length: 0.5, velocity: 0.5 }, // after the part's end: hidden
 ];
 
-// An audio track whose event is in absolute time (timeFormat="0": seconds), as
-// Studio Pro 8 saves imported stems. 14 s = beat 28; it ends at 18 s, past the
-// tempo change at beat 32 (16 s), so beat 34.
+// Unstretched audio events (timeFormat="0": length and offset in seconds), as
+// Studio Pro 8 saves imported stems. On a beats track (timeFormat="2") the start
+// is still beats: 14 = 7 s. On a seconds track (timeFormat="0") it is seconds:
+// 14 s = beat 28, and 4 s later is 18 s, past the tempo change at beat 32 (16 s),
+// so beat 34. Both checked live on Studio Pro 8.2.
 const clickTrack = `
-      <MediaTrack mediaType="Audio" name="Click" trackID="{TR-CLICK}" timeFormat="2">
+      <MediaTrack mediaType="Audio" name="Stem" trackID="{TR-STEM}" timeFormat="2">
+        <List x:id="Layers"><Attributes id="0" layerName="Stem.1"><List x:id="Events">
+          <AudioEvent clipID="{CLIP-1}" start="14" timeFormat="0" length="4" offset="1.5" name="Stem"/>
+        </List></Attributes></List>
+      </MediaTrack>
+      <MediaTrack mediaType="Audio" name="Click" trackID="{TR-CLICK}" timeFormat="0">
         <List x:id="Layers"><Attributes id="0" layerName="Click.1"><List x:id="Events">
           <AudioEvent clipID="{CLIP-1}" start="14" timeFormat="0" length="4" offset="1.5" name="Click(9)"/>
         </List></Attributes></List>

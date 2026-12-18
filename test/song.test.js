@@ -31,14 +31,17 @@ test('takes: active layer drives track events; positions cross tempo and meter c
   assert.equal(vox.layers[0].events[0].file, '/tmp/Media/Vox 1.wav', 'file URLs are decoded');
 });
 
-test('timeFormat="0" events are in seconds, not beats (issue #4)', () => {
-  const ev = readSong(fixture({ secondsEvent: true })).tracks.find((t) => t.name === 'Click').events[0];
-  assert.equal(ev.name, 'Click(9)');
-  // 14 s at 120 bpm = beat 28 (bar 8); 18 s is 2 beats past the change to 60 bpm at beat 32.
-  assert.deepEqual([ev.start.seconds, ev.start.beats, ev.start.bar, ev.start.beat], [14, 28, 8, 1]);
-  assert.deepEqual([ev.lengthSeconds, ev.lengthBeats], [4, 6]);
-  assert.equal(ev.clipOffsetSeconds, 1.5);
-  assert.equal(ev.clipOffsetBeats, undefined);
+test('timeFormat: start follows the track timebase, length and offset the event (issue #4)', () => {
+  const { tracks } = readSong(fixture({ secondsEvent: true }));
+  const pos = (ev) => [ev.start.seconds, ev.start.beats, ev.start.bar, ev.start.beat, ev.lengthSeconds, ev.lengthBeats];
+  // Beats track, seconds event: start beat 14 (7 s, bar 4 beat 3), 4 s long = 8 beats at 120 bpm.
+  const stem = tracks.find((t) => t.name === 'Stem').events[0];
+  assert.deepEqual(pos(stem), [7, 14, 4, 3, 4, 8]);
+  // Seconds track: 14 s = beat 28 (bar 8); 18 s is 2 beats past the change to 60 bpm at beat 32.
+  const click = tracks.find((t) => t.name === 'Click').events[0];
+  assert.deepEqual(pos(click), [14, 28, 8, 1, 4, 6]);
+  assert.equal(click.clipOffsetSeconds, 1.5);
+  assert.equal(click.clipOffsetBeats, undefined);
 });
 
 test('mixer: dB, pan, mute, inserts without rack state entries', () => {
