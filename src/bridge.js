@@ -56,10 +56,12 @@ export function call(op, args = {}, { timeoutMs = 5000, dir = mailboxDir, nudge 
         return res.result;
       }
     }
-    throw new Error(
+    const err = new Error(
       `Studio One did not answer "${op}" within ${timeoutMs}ms. Is it running, with a song open and the MCP Bridge device added?` +
         (nudgeError ? ` (MIDI nudge unavailable — ${nudgeError.message} — relying on the device's surface timer.)` : ''),
     );
+    err.code = 'BRIDGE_TIMEOUT'; // the request may still run after this
+    throw err;
   };
   const p = queue.then(run, run);
   queue = p.catch(() => {});

@@ -24,6 +24,8 @@ function songPath(song) {
 
 const COMMANDS = { inPlace: ['Bounce Selection', ['Snap', '']], toNewTrack: ['Bounce To New Track', null] };
 
+const BOUNCE_TIMEOUT_MS = 120000;
+
 // Studio One renders the bounce into "<song folder>/Bounces/<name>.wav". The live
 // event doesn't expose its media path, so find the newest .wav the bounce wrote.
 function newestBounceWav(songFile, since = 0, { readdir = readdirSync, stat = statSync, exists = existsSync } = {}) {
@@ -56,12 +58,30 @@ export async function bounce(call, { track, mode = 'inPlace' }, deps = {}) {
   try {
     if (!sel.eventCommandsEnabled) throw new Error(`${track} has no events to bounce`);
     const [name, args] = COMMANDS[mode];
-    r = await call('command', { category: 'Event', name, ...(args ? { args } : {}) });
+    try {
+      // The command answers only when the render is done, which takes longer than the
+      // default timeout on a long track.
+      r = await call('command', { category: 'Event', name, ...(args ? { args } : {}) }, { timeoutMs: BOUNCE_TIMEOUT_MS });
+    } catch (e) {
+      // No answer in time doesn't mean no bounce: it can still land, so let a caller undo it.
+      if (e?.code === 'BRIDGE_TIMEOUT') e.bounced = true;
+      throw e;
+    }
     if (!r.executed) throw new Error(`Event/${name} did not run`);
   } finally {
     await call('selectEvents', { none: true }).catch(() => {});
     for (const [i, name] of song0.selectedTracks.entries()) await call('selectTrack', { name, exclusive: i === 0 }).catch(() => {});
   }
+  // From here the edit is in the song: mark any error so a caller can undo it.
+  try {
+    return await describe(call, { track, mode, song0, src, since }, deps);
+  } catch (e) {
+    if (e && typeof e === 'object') e.bounced = true;
+    throw e;
+  }
+}
+
+async function describe(call, { track, mode, song0, src, since }, deps) {
   const after = await call('tracks', { name: track });
   const wav = (deps.newestBounceWav || newestBounceWav)(songPath(song0), since);
   const note =
