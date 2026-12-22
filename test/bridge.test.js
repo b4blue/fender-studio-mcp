@@ -73,5 +73,5 @@ test('a doorbell failure (no MIDI port) surfaces as the error', async () => {
   writeFileSync(join(dir, 'status.json'), JSON.stringify({ protocol: 1, heartbeat: 1 }));
   await assert.rejects(call('ping', {}, { dir, nudge: () => { throw new Error('No MIDI output matching "IAC"'); } }), /No MIDI output/);
   // and the queue is not poisoned for the next call
-  await assert.rejects(call('ping', {}, { dir, timeoutMs: 100, nudge: () => {} }), /did not answer/);
+  await assert.rejects(call('ping', {}, { dir, timeoutMs: 100, nudge: () => {} }), { message: /did not answer/, code: 'BRIDGE_TIMEOUT' });
 });

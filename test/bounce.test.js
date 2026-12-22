@@ -100,3 +100,25 @@ test('marks errors raised after the bounce ran (so a caller can undo); refusals 
   const refused = await bounce(bridge().call, { track: 'Empty' }).catch((e) => e);
   assert.equal(refused.bounced, undefined, 'nothing was bounced, so nothing to undo');
 });
+
+test('the bounce command gets a long timeout; a timeout on it is marked bounced, other errors are not', async () => {
+  const b = bridge();
+  let opts;
+  await bounce((op, a, o) => { if (op === 'command') opts = o; return b.call(op, a); }, { track: 'Gtr' },
+    { newestBounceWav: () => null });
+  assert.equal(opts?.timeoutMs, 120000);
+
+  const failing = (error) => {
+    const f = bridge();
+    return async (op, a) => { if (op === 'command') throw error; return f.call(op, a); };
+  };
+  const late = await bounce(failing(Object.assign(new Error('did not answer'), { code: 'BRIDGE_TIMEOUT' })), { track: 'Gtr' }).catch((e) => e);
+  assert.equal(late.bounced, true, 'the bounce may still land');
+  const failed = await bounce(failing(new Error('Studio One: no such command')), { track: 'Gtr' }).catch((e) => e);
+  assert.equal(failed.bounced, undefined);
+
+  const n = bridge();
+  const notRun = await bounce(async (op, a) => (op === 'command' ? { executed: false } : n.call(op, a)), { track: 'Gtr' }).catch((e) => e);
+  assert.match(notRun.message, /did not run/);
+  assert.equal(notRun.bounced, undefined);
+});
