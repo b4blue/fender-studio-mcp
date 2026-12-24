@@ -37,10 +37,11 @@ import { panner } from './panner.js';
 
 const json = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 1) }] });
 const fail = (message) => ({ content: [{ type: 'text', text: message }], isError: true });
-// Checked on Studio Pro 8.2.2: a third-party plug-in's Device answers findParameter
-// to no name (UI titles, indexes, numeric or prefixed ids), and nothing lists them.
+// Checked on Studio Pro 8.2.2: a VST3 plug-in's Device answers findParameter to
+// "vstp<ParamID>" (its own VST3 parameter id, in decimal), but nothing lists the ids.
+// No name is known that works for an AU plug-in (issue #1).
 const THIRD_PARTY_NOTE =
-  'Only PreSonus plug-ins can be read or set: Studio One does not expose third-party (VST, AU) plug-in parameters to scripts. For PreSonus plug-ins, use the internal names live_plugin_params lists (e.g. "lowcut.lcfreq"), not the titles shown in the UI';
+  'Titles shown in the UI do not work. For PreSonus plug-ins, use the internal names live_plugin_params lists (e.g. "lowcut.lcfreq"). For third-party VST3 plug-ins, use "vstp<ParamID>" with the plug-in\'s own VST3 parameter ID in decimal (e.g. "vstp55"); Studio One cannot list these IDs. AU plug-ins cannot be read or set: no working name is known';
 const guard = (fn) => async (args) => {
   try {
     return json(await fn(args));
@@ -539,12 +540,12 @@ server.tool(
 
 server.tool(
   'live_plugin_params',
-  "Parameters of one plug-in on a channel in the running Studio One (slot from live_inserts): name, value, display text (e.g. \"2.0:1\", \"-12.0 dB\"), range and normalised value. PreSonus plug-ins only: Studio One cannot list a plug-in's parameters, so names come from its presets and Studio One's remote-control map. Third-party (VST, AU) plug-ins cannot be read or set: Studio One's script interface does not expose their parameters under any name (titles shown in the UI do not work).",
+  "Parameters of one plug-in on a channel in the running Studio One (slot from live_inserts): name, value, display text (e.g. \"2.0:1\", \"-12.0 dB\"), range and normalised value. PreSonus plug-ins list their parameters (names come from their presets and Studio One's remote-control map). Studio One cannot list a third-party VST3 plug-in's parameters: pass them in params as vstp<ParamID>, the plug-in's own VST3 parameter ID in decimal (e.g. \"vstp55\"). AU plug-ins cannot be read or set: no working name is known. Titles shown in the UI do not work.",
   {
     channel: z.string(),
     slot: z.number().int(),
     filter: z.string().optional().describe('Only parameters whose name contains this (e.g. "comp", "freq")'),
-    params: z.array(z.string()).optional().describe('Exact internal names to read instead of the discovered ones (e.g. "lowcut.lcfreq" on Pro EQ), not the titles shown in the UI'),
+    params: z.array(z.string()).optional().describe('Exact internal names to read instead of the discovered ones (e.g. "lowcut.lcfreq" on Pro EQ, "vstp55" on a VST3 plug-in), not the titles shown in the UI'),
   },
   guard(async ({ channel, slot, filter, params }) => {
     const rack = (await call('inserts', { channel }))[0];
@@ -563,7 +564,7 @@ server.tool(
 
 server.tool(
   'live_set_plugin_param',
-  'Set one plug-in parameter on a channel in the running Studio One (PreSonus plug-ins only; names from live_plugin_params). Give exactly one of: text, as Studio One displays it (e.g. "4.0:1", "-12 dB", "Standard"); normalized, 0..1; or value, the raw value within its min..max. Returns before/after; to revert, set the "before" value.',
+  'Set one plug-in parameter on a channel in the running Studio One (PreSonus plug-ins: names from live_plugin_params; third-party VST3 plug-ins: vstp<ParamID>, e.g. "vstp55"; not AU plug-ins). Give exactly one of: text, as Studio One displays it (e.g. "4.0:1", "-12 dB", "Standard"); normalized, 0..1; or value, the raw value within its min..max. Returns before/after; to revert, set the "before" value.',
   {
     channel: z.string(),
     slot: z.number().int(),

@@ -8,8 +8,9 @@
 //    the names (Pro EQ: lffreq, lfgain…), or a .dsppreset JSON whose nested
 //    sections become dotted names (Fat Channel: comp.threshold).
 // The device drops any name the running plug-in does not answer to.
-// Third-party (VST, AU) plug-ins answer to no name at all (Studio Pro 8.2.2: UI
-// titles, indexes and numeric/prefixed ids all miss), so they are not supported.
+// Third-party plug-ins have no such files, so none of their names are known here.
+// VST3 ones answer to "vstp<ParamID>" (Studio Pro 8.2.2), which the caller can
+// pass; no working name is known for AU ones.
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
